@@ -55,18 +55,69 @@ SCENE_COLORS = {
     "silo": "#adbac7", "trim": INK,
 }
 
-CHICKEN = ["  \\\\", "  (o>", "\\\\_//)", " \\_/_)", "  _|_"]
-TRACTOR = [
-    "      ___       |   ",
-    "     |   |______|_  ",
-    "     |___|        \\ ",
-    "  ___|___|_________|",
-    " /  _  \\  |__| / _ \\",
-    "|  (o)  |-------(o) |",
-    " \\_____/       \\___/",
+# The tractor faces right, the way it drives. Its wheels are drawn without spokes:
+# the spokes are two overlay frames (+ and x) that alternate so the wheels turn.
+def _tractor():
+    """Lay the tractor out piece by piece on a grid, so its outlines line up exactly."""
+    grid = [[" "] * 31 for _ in range(11)]
+    pieces = [
+        (0, 23, "_"), (1, 22, "|=|"), (2, 22, "| |"), (3, 22, "| |"),          # exhaust stack
+        (4, 15, "\\______|_|____"), (5, 29, "\\"), (6, 30, "|"), (7, 29, "/"),  # hood
+        (5, 15, "|"), (6, 15, "|"), (7, 15, "|"), (6, 17, "[][][][][]"),       # cowl and grille
+        (7, 16, "_____________"),
+        (4, 2, "___"), (5, 2, "|"), (6, 2, "|"), (7, 2, "|"),                  # rear fender
+        (6, 4, ".-'''-."), (7, 3, "/"), (7, 11, "\\"), (8, 2, "|"), (8, 12, "|"),  # rear wheel
+        (9, 3, "\\"), (9, 11, "/"), (10, 4, "'-...-'"),
+        (8, 13, "______"),                                                   # chassis
+        (8, 19, ".---."), (9, 18, "(     )"), (10, 19, "'---'"),             # front wheel
+    ]
+    for r, c, text in pieces:
+        grid[r][c:c + len(text)] = text
+    return ["".join(row) for row in grid]
+
+
+TRACTOR = _tractor()
+REAR_HUB = (8, 7)                     # (row, col) of each axle within TRACTOR
+FRONT_HUB = (9, 21)
+SPOKES = [                            # rear wheel rows around the axle, and the front hub; frame A then B
+    (["   |   ", " --@-- ", "   |   "], "+"),
+    ([" \\   / ", "   @   ", " /   \\ "], "x"),
 ]
-CHICK = ["(.>", " ^ "]
+# The farmer sits over the rear wheel with a hand on the steering wheel, and every
+# so often lets go to wave.
+FARMER = [
+    "  .---.    ",
+    " _|___|_   ",
+    "  (o.o)    ",
+    "  /|#|\\__o",
+    "  _|#|____",
+]
+FARMER_WAVE = [
+    "  .---.    ",
+    "\\_|___|_   ",
+    " \\(^.^)    ",
+    "   |#|\\__o",
+    "  _|#|____",
+]
+FARMER_COL = 5
+
+# Hens face right; mirrored, they walk left. Two walking frames swap legs, and two
+# feeding frames go from standing to beak-in-the-dirt.
+HEN_WALK = [
+    ["    ,~  ", "   (o>  ", "\\\\_/ )  ", " \\__/   ", "  / \\   "],
+    ["    ,~  ", "   (o>  ", "\\\\_/ )  ", " \\__/   ", "   ||   "],
+]
+HEN_PECK = [
+    ["    ,~  ", "   (o>  ", "\\\\_/ )  ", " \\__/   ", "  _|_   "],
+    ["        ", "        ", "\\\\___   ", " \\__ \\,~", "  _|(o> "],
+]
+CHICK = [["(.>", "/ \\"], ["(.>", " | "]]
 HAY = ["    ____", "   (____)", " ____(____)", "(____)(____)"]
+# Clouds drifting across the sky: (art, row, start column, seconds per crossing, delay).
+CLOUDS = [
+    ([" .--.  ", "(    ).", "(__.__)"], 1, -12, 90, -20),
+    (["  .-.   ", " (   ).-.", "(___(___))"], 4, -12, 120, -75),
+]
 
 PRINT_TIME = 1.2
 DRIVE_START = PRINT_TIME + 0.1
@@ -87,13 +138,23 @@ CSS = (
     "@keyframes puff{0%{opacity:0;transform:translate(0,0)}20%{opacity:.8}"
     "100%{opacity:0;transform:translate(16px,-50px)}}"
     ".pf{opacity:0;animation:puff 2.2s ease-out infinite}"
-    "@keyframes peck{0%,55%,100%{transform:none}65%,85%{transform:translate(6px,11px)}}"
-    ".p{animation:peck 2.4s ease-in-out infinite}"
-    "@keyframes wander{0%,100%{transform:none}50%{transform:translateX(90px)}}"
-    ".wa{animation:wander 10s ease-in-out infinite}"
     "@keyframes spin{0%,49%{opacity:1}50%,100%{opacity:0}}"
     ".ha{animation:spin .36s step-end infinite}"
     ".hb{animation:spin .36s step-end -.18s infinite}"
+    # The tractor chugs up and down; the farmer bounces half a beat later.
+    "@keyframes chug{0%,49%{transform:none}50%,100%{transform:translateY(-2px)}}"
+    ".ch{animation:chug .36s linear infinite}"
+    ".bo{animation:chug .36s linear -.18s infinite}"
+    # Every 9 seconds he waves for a couple of seconds, arm going back and forth.
+    "@keyframes hold{0%,74%{opacity:1}75%,97%{opacity:0}98%,100%{opacity:1}}"
+    "@keyframes wave{0%,74%{opacity:0}75%,97%{opacity:1}98%,100%{opacity:0}}"
+    ".fa{animation:hold 9s linear infinite}"
+    ".fb{opacity:0;animation:wave 9s linear infinite}"
+    # Generic two-frame flip-book used by the hens' legs and beaks.
+    "@keyframes f0{0%,49.9%{opacity:1}50%,100%{opacity:0}}"
+    "@keyframes f1{0%,49.9%{opacity:0}50%,100%{opacity:1}}"
+    ".k0{animation:f0 1s linear infinite}"
+    ".k1{opacity:0;animation:f1 1s linear infinite}"
 )
 
 
@@ -148,6 +209,161 @@ def sprite_svg(lines, row, col, color_of, cls="", style="", backing=False):
     return out
 
 
+STEEL = "#8b949e"
+TRACTOR_GREEN = "#3fb950"
+TRACTOR_ROW = SCENE_ROWS - len(TRACTOR)
+
+
+def tractor_color(i, j, ch):
+    rear = (6 <= i <= 10 and 3 <= j <= 12) or (i == 8 and j == 2)
+    front = 8 <= i <= 10 and 18 <= j <= 24
+    if rear or front:
+        return GOLD if ch in "@+x" else SOFT_INK
+    if ch in "[]=" or (i <= 3 and j >= 19):
+        return STEEL                               # grille and exhaust stack
+    if i == 4 and ch in "|\\" and 15 <= j <= 17:
+        return STEEL                               # steering column
+    return TRACTOR_GREEN
+
+
+def farmer_color(i, j, ch):
+    if i <= 1 and ch in ".-_|'":
+        return GOLD                                # straw hat
+    if i == 2 and ch in "o^.()":
+        return "#f0c8a0"                           # face
+    if ch == "#":
+        return "#58a6ff"                           # overalls
+    if i >= 3 and (ch in "o" or (ch == "_" and j >= 7)):
+        return STEEL                               # steering wheel and seat
+    return RED                                     # shirt sleeves
+
+
+def tractor(cols):
+    """The tractor with the farmer aboard, drawn parked; the .tr animation drives it."""
+    row = TRACTOR_ROW
+    park = TRACTOR_PARK_C
+    out = [f'<clipPath id="lane"><rect x="{cx(0)}" y="{ART_TOP}" width="{cols * CW}" '
+           f'height="{SCENE_ROWS * CH}"/></clipPath>',
+           '<g clip-path="url(#lane)"><g class="tr">']
+    out.append('<g class="ch">')
+    out += sprite_svg(TRACTOR, row, park, tractor_color, backing=True)
+    # Paintwork over the body, so the hood and fender read as solid.
+    for c0, c1, r0, r1 in [(16, 30, 5, 7), (3, 15, 5, 5)]:
+        out.append(f'<rect x="{cx(park + c0):.1f}" y="{ART_TOP + (row + r0) * CH + CH * .45:.1f}" '
+                   f'width="{(c1 - c0) * CW}" height="{(r1 - r0 + .55) * CH:.1f}" fill="{TRACTOR_GREEN}" fill-opacity=".28"/>')
+    out.append("</g>")
+    # The farmer bounces half a beat behind the tractor, and now and then waves.
+    out.append('<g class="bo">')
+    out += sprite_svg(FARMER, row + 1, park + FARMER_COL, farmer_color, cls="fa", backing=True)
+    out += sprite_svg(FARMER_WAVE, row + 1, park + FARMER_COL, farmer_color, cls="fb cf", backing=True)
+    out.append("</g>")
+    out.append('<g class="ch">')
+    # Spokes: frame A is the one left showing under reduced motion.
+    for k, (rear, front) in enumerate(SPOKES):
+        out.append(f'<g class="{"ha" if k == 0 else "hb cf"}">')
+        r, c = REAR_HUB
+        for d, spoke in enumerate(rear):
+            out += sprite_svg([spoke], row + r - 1 + d, park + c - len(spoke) // 2,
+                              lambda i, j, ch: GOLD if ch == "@" else SOFT_INK)
+        fr, fc = FRONT_HUB
+        out += sprite_svg([front], row + fr, park + fc, lambda i, j, ch: GOLD)
+        out.append("</g>")
+    out.append("</g>")
+    stack = TRACTOR[0].index("_")
+    for k, delay in enumerate([0, 0.7, 1.4]):
+        out.append(f'<text class="pf tw" x="{cx(park + stack):.1f}" y="{cy(row - 1):.1f}" '
+                   f'fill="{STEEL}" font-size="{FONT_SIZE + k * 2:.1f}" style="animation-delay:{delay}s">'
+                   f'{"oO°"[k]}</text>')
+    out.append("</g></g>")
+    return out
+
+
+def hen_color(i, j, ch):
+    if ch == "~" or (ch == "," and j >= 4):
+        return RED                                 # comb
+    if ch == ">":
+        return GOLD                                # beak
+    if i == 4 and ch in "_|/\\":
+        return GOLD                                # legs
+    return SOFT_INK
+
+
+def flipbook(frames, row, col, color, period):
+    """Alternate two sprite frames every period/2 seconds; the first is the reduced-motion pose."""
+    out = []
+    for k, frame in enumerate(frames):
+        out += sprite_svg(frame, row, col, color, cls="k0" if k == 0 else "k1 cf",
+                          style=f"animation-duration:{period}s")
+    return out
+
+
+def hen(uid, col, dist, period, delay, chick=False):
+    """
+    A hen that walks `dist` px right, feeds, turns round, walks back and feeds again,
+    every `period` seconds. Returns (css, svg). The walk and feed poses are separate
+    flip-books, shown in turn; the flip mirrors the whole hen about her own middle.
+    """
+    walk, feed = 34, 16                            # percent of the cycle per walk and per feed
+    a, b, c = walk, walk + feed, 2 * walk + feed
+    t = f"{period}s"
+    css = (
+        f"@keyframes m{uid}{{0%{{transform:translateX(0)}}{a}%,{b}%{{transform:translateX({dist}px)}}"
+        f"{c}%,100%{{transform:translateX(0)}}}}"
+        f"@keyframes t{uid}{{0%,{b - .1:.1f}%{{transform:scaleX(1)}}{b}%,99.9%{{transform:scaleX(-1)}}}}"
+        f"@keyframes w{uid}{{0%,{a - .1:.1f}%{{opacity:1}}{a}%,{b - .1:.1f}%{{opacity:0}}"
+        f"{b}%,{c - .1:.1f}%{{opacity:1}}{c}%,100%{{opacity:0}}}}"
+        f"@keyframes e{uid}{{0%,{a - .1:.1f}%{{opacity:0}}{a}%,{b - .1:.1f}%{{opacity:1}}"
+        f"{b}%,{c - .1:.1f}%{{opacity:0}}{c}%,100%{{opacity:1}}}}"
+        f".m{uid}{{animation:m{uid} {t} linear {delay}s infinite}}"
+        f".t{uid}{{transform-box:fill-box;transform-origin:center;animation:t{uid} {t} linear {delay}s infinite}}"
+        f".w{uid}{{animation:w{uid} {t} linear {delay}s infinite}}"
+        f".e{uid}{{opacity:0;animation:e{uid} {t} linear {delay}s infinite}}"
+    )
+    width = len(HEN_WALK[0][0])
+    # An invisible bar, symmetric about the hen, pins the mirror's center to her middle
+    # even with the chick trailing on one side.
+    reach = 5 if chick else 0
+    left, right = cx(col - reach), cx(col + width + reach)
+    out = [f'<g class="m{uid}"><g class="t{uid}">',
+           f'<rect x="{left:.1f}" y="{ART_TOP + YARD_TOP * CH:.1f}" width="{right - left:.1f}" height="1" fill="none"/>',
+           f'<g class="w{uid}">']
+    out += flipbook(HEN_WALK, YARD_TOP, col, hen_color, 0.4)
+    out.append(f'</g><g class="e{uid} cf">')
+    out += flipbook(HEN_PECK, YARD_TOP, col, hen_color, 0.9)
+    out.append("</g>")
+    if chick:
+        out += flipbook(CHICK, YARD_TOP + 3, col - reach, lambda i, j, ch: GOLD, 0.3)
+    out.append("</g></g>")
+    return css, out
+
+
+def yard(cols):
+    """The yard: scattered corn, a hay stack, and three hens out feeding. Returns (css, svg)."""
+    out = []
+    grass_line = ["\"',."[int(noise(GRASS, c) * 4)] if noise(c, GRASS) < 0.6 else " " for c in range(cols)]
+    out.append(line_svg(grass_line, ["#2ea043"] * cols, 0, GRASS))
+    for corn, col in [(": . : .", 40), (". : .", 100), (": .", 146)]:
+        out += sprite_svg([corn], YARD_TOP + 4, col, lambda i, j, ch: "#bb8009")
+    out += sprite_svg(HAY, YARD_TOP + 1, 160, lambda i, j, ch: "#d29922")
+    css = ""
+    for args in [("a", 28, 120, 11, 0), ("b", 70, 200, 15, -5, True), ("c", 122, 140, 12, -8)]:
+        hen_css, hen_svg = hen(*args)
+        css += hen_css
+        out += hen_svg
+    return css, out
+
+
+def clouds(cols):
+    """A couple of faint clouds drifting across the sky, behind everything else. Returns (css, svg)."""
+    css, out = "", []
+    for k, (art, row, col, secs, delay) in enumerate(CLOUDS):
+        travel = (cols - col + 2) * CW
+        css += (f"@keyframes cl{k}{{from{{transform:translateX(0)}}to{{transform:translateX({travel}px)}}}}"
+                f".cl{k}{{opacity:.45;animation:cl{k} {secs}s linear {delay}s infinite}}")
+        out += sprite_svg(art, row, col, lambda i, j, ch: SOFT_INK, cls=f"cl{k} tw")
+    return css, ['<g clip-path="url(#lane)">'] + out + ["</g>"]
+
+
 def weeks(days):
     first = datetime.date.fromisoformat(days[0]["date"])
     column = [None] * ((first.weekday() + 1) % 7)
@@ -196,6 +412,9 @@ def main():
     css = CSS + (f"@keyframes drive{{{drive}}}"
                  f".tr{{animation:drive {FIRST_LAP}s linear {DRIVE_START}s 1 both,"
                  f"drive {LAP}s linear {DRIVE_START + FIRST_LAP}s infinite}}")
+    yard_css, yard_parts = yard(cols)
+    cloud_css, cloud_parts = clouds(cols)
+    css += yard_css + cloud_css
     parts = window(width, height, f"~$ ./farm.sh --season {data['range']['end'][:4]}", scale=SCALE, css=css)
 
     # Scenery prints top to bottom under a scanline, like the portrait.
@@ -203,6 +422,7 @@ def main():
         parts.append(line_svg(list(line), [SCENE_COLORS.get(c) for c in colors], 0, r, cls="r",
                               style=f"animation-delay:{PRINT_TIME * r / SCENE_ROWS:.3f}s"))
     parts.append(f'<rect class="sc tw" x="0" y="{ART_TOP}" width="{width}" height="3" fill="{CYAN}"/>')
+    parts += cloud_parts
 
     labels = [(ci, datetime.date.fromisoformat(col[0]["date"]).strftime("%b"))
               for ci, col in enumerate(grid) if col[0] and int(col[0]["date"][8:]) <= 7 and ci < len(grid) - 2]
@@ -243,50 +463,8 @@ def main():
         parts.append(f'<g class="u tw" style="animation-delay:{when:.2f}s">{"".join(grass)}</g>')
         parts.append(f'<g class="g" style="animation-delay:{when + 0.12:.2f}s">{"".join(beds)}</g>')
 
-    # Tractor, driving along the meadow from beside the barn to the far end, puffing exhaust.
-    def tractor_color(i, j, ch):
-        if i >= 4:
-            return GOLD if ch in "o+" else SOFT_INK
-        return "#3fb950"
-
-    tractor_row = SCENE_ROWS - len(TRACTOR)
-    hubs = TRACTOR.index(next(line for line in TRACTOR if "(o)" in line))
-    spun = TRACTOR[hubs].replace("(o)", "(+)")
-    hub_color = lambda i, j, ch: tractor_color(hubs, j, ch)
-    parts.append(f'<clipPath id="lane"><rect x="{cx(0)}" y="{ART_TOP}" width="{cols * CW}" '
-                 f'height="{SCENE_ROWS * CH}"/></clipPath>')
-    parts.append('<g clip-path="url(#lane)"><g class="tr">')
-    frame = [line if i != hubs else " " * len(line) for i, line in enumerate(TRACTOR)]
-    parts += sprite_svg(frame, tractor_row, TRACTOR_PARK_C, tractor_color, backing=True)
-    # Hubs alternate between (o) and (+) so the wheels look like they're turning.
-    parts += sprite_svg([TRACTOR[hubs]], tractor_row + hubs, TRACTOR_PARK_C, hub_color, cls="ha", backing=True)
-    parts += sprite_svg([spun], tractor_row + hubs, TRACTOR_PARK_C, hub_color, cls="hb cf", backing=True)
-    exhaust = TRACTOR[0].index("|")
-    for k, delay in enumerate([0, 0.7, 1.4]):
-        parts.append(f'<text class="pf tw" x="{cx(TRACTOR_PARK_C + exhaust):.1f}" y="{cy(tractor_row - 1):.1f}" '
-                     f'fill="#8b949e" font-size="{FONT_SIZE + k * 2:.1f}" style="animation-delay:{delay}s">'
-                     f'{"oO°"[k]}</text>')
-    parts.append("</g></g>")
-
-    # The yard: two hens pecking in place, one wandering with her chick.
-    def chicken_color(i, j, ch):
-        return RED if i == 0 else GOLD if ch == ">" or i == 4 else SOFT_INK
-
-    def hen(col, delay):
-        head = sprite_svg(CHICKEN[:2], YARD_TOP, col, chicken_color, cls="p", style=f"animation-delay:{delay}s")
-        body = sprite_svg(CHICKEN[2:], YARD_TOP + 2, col, lambda i, j, ch: chicken_color(i + 2, j, ch))
-        return head + body
-
-    grass_line = ["\"',."[int(noise(GRASS, c) * 4)] if noise(c, GRASS) < 0.6 else " " for c in range(cols)]
-    parts.append(line_svg(grass_line, ["#2ea043"] * cols, 0, GRASS))
-    parts += hen(30, 0)
-    parts.append('<g class="wa" style="animation-delay:-2s">')
-    parts += hen(66, 0.9)
-    parts += sprite_svg(CHICK, YARD_TOP + 3, 76, lambda i, j, ch: GOLD, cls="p", style="animation-delay:1.3s")
-    parts.append("</g>")
-    parts += hen(118, 1.6)
-    parts += sprite_svg([": . : ."], YARD_TOP + 4, 38, lambda i, j, ch: "#bb8009")
-    parts += sprite_svg(HAY, YARD_TOP + 1, 160, lambda i, j, ch: "#d29922")
+    parts += tractor(cols)
+    parts += yard_parts
 
     # Footer: the headline numbers and a legend in the same colors as the beds.
     parts.append(f'<line x1="{X0}" y1="{footer_top}" x2="{width - X0}" y2="{footer_top}" stroke="{FRAME}"/>')
@@ -312,7 +490,7 @@ def main():
         lx += bed + 6
     parts.append(f'<text x="{lx + 6:.1f}" y="{line2}" font-size="{size - 2}" fill="{MUTED}">more  &#183;  one bed per day</text>')
     parts.append(f'<text x="{width - X0}" y="{line2}" font-size="{size - 2}" fill="{MUTED}" text-anchor="end">'
-                 f'flock <tspan fill="{INK}" font-weight="700">3</tspan> + 1 chick &#183; on bug patrol</text>')
+                 f'<tspan fill="{INK}" font-weight="700">1</tspan> farmer &#183; <tspan fill="{INK}" font-weight="700">3</tspan> hens + 1 chick</text>')
     parts.append("</svg>")
     write(OUT, parts)
 

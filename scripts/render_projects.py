@@ -35,6 +35,11 @@ CSS = (
 )
 
 
+def title_case(text):
+    """Capitalize each word (and each part of a hyphenated one), leaving the rest alone: 'AI agent' -> 'AI Agent', 'HackUTD' stays."""
+    return " ".join("-".join(part[:1].upper() + part[1:] for part in word.split("-")) for word in text.split(" "))
+
+
 def card(project):
     slug = project.get("slug", project["repo"].lower())
     prompt_y = TITLEBAR_H * SCALE + 46
@@ -51,7 +56,7 @@ def card(project):
                  f'textLength="{chars * char_w:.1f}" lengthAdjust="spacingAndGlyphs">{esc(project["name"])}</text>')
     parts.append(cover)
 
-    badge = project["badge"]
+    badge = title_case(project["badge"])
     color = GOLD if project.get("highlight") else CYAN
     badge_w = len(badge) * 20 * CHAR + 32
     badge_x = W - PAD - badge_w
