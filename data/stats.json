@@ -1,6 +1,6 @@
 {
   "user": "raghavsaravanan",
-  "generated_at": "2026-12-10T21:40:25Z",
+  "generated_at": "2026-12-10T23:09:46Z",
   "range": {
     "start": "2025-12-07",
     "end": "2026-12-10"
@@ -79,23 +79,23 @@
     "languages": [
       {
         "name": "TypeScript",
-        "share": 0.5325
+        "share": 0.5179
       },
       {
         "name": "Python",
-        "share": 0.2852
+        "share": 0.3048
       },
       {
         "name": "Swift",
-        "share": 0.0931
+        "share": 0.0906
       },
       {
         "name": "PLpgSQL",
-        "share": 0.0322
+        "share": 0.0313
       },
       {
         "name": "Shell",
-        "share": 0.0208
+        "share": 0.0202
       }
     ]
   },
