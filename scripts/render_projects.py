@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
 Render one terminal-window card per entry in data/projects.json into
-assets/projects/<repo>.svg. The project name types itself in behind a block
-cursor, then the description and tags fade up.
+assets/projects/<repo>.svg. The project name comes in letter by letter, then the description and tags fade up.
 
 Cards are drawn at 2x and shown at half size in the README.
 
@@ -10,9 +9,9 @@ Cards are drawn at 2x and shown at half size in the README.
 """
 import json
 import os
-import textwrap
 
-from theme import CYAN, FRAME, GOLD, INK, PANEL, SOFT_INK, TITLEBAR_H, esc, type_in, window, write
+from lettering import label, label_width, wordmark, wordmark_width, wrap
+from theme import CYAN, FRAME, GOLD, INK, PANEL, SOFT_INK, TITLEBAR_H, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "projects.json")
@@ -21,17 +20,18 @@ OUT_DIR = os.path.join(ROOT, "assets", "projects")
 W, H = 840, 384
 SCALE = 2
 PAD = 36
-NAME_SIZE = 46
-DESC_SIZE = 24
-DESC_LINE = 36
-TAG_SIZE = 19
-CHAR = 0.6  # monospace advance width, in em
+NAME_CAP = 30                          # cap height of the project name
+BADGE_SIZE = 21
+DESC_SIZE = 26
+DESC_LINE = 37
+TAG_SIZE = 21
 
 TYPE_TIME = 0.6
 
 CSS = (
     "@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}"
     ".f{opacity:0;animation:rise .5s ease-out both}"
+    "@keyframes on{from{opacity:0}to{opacity:1}}.l{opacity:0;animation:on .25s ease-out both}"
 )
 
 
@@ -42,44 +42,41 @@ def title_case(text):
 
 def card(project):
     slug = project.get("slug", project["repo"].lower())
+    parts = window(W, H, f"~/projects/{slug}", scale=SCALE, css=CSS)
+
     name_y = TITLEBAR_H * SCALE + 72
-    chars = len(project["name"])
-    char_w = NAME_SIZE * CHAR
-    type_css, cover, _ = type_in("n", PAD, name_y, NAME_SIZE, chars, char_w, 0.2,
-                                 per_char=TYPE_TIME / chars, cursor=CYAN)
-    parts = window(W, H, f"~/projects/{slug}", scale=SCALE, css=CSS + type_css)
-
-    parts.append(f'<text x="{PAD}" y="{name_y}" fill="{INK}" font-size="{NAME_SIZE}" font-weight="700" '
-                 f'textLength="{chars * char_w:.1f}" lengthAdjust="spacingAndGlyphs">{esc(project["name"])}</text>')
-    parts.append(cover)
-
     badge = title_case(project["badge"])
     color = GOLD if project.get("highlight") else CYAN
-    badge_w = len(badge) * 20 * CHAR + 32
+    badge_w = label_width(badge, BADGE_SIZE, bold=True) + 36
     badge_x = W - PAD - badge_w
-    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME:.2f}s">'
-                 f'<rect x="{badge_x:.0f}" y="{name_y - 34}" width="{badge_w:.0f}" height="40" rx="20" '
-                 f'fill="{color}" fill-opacity="0.12" stroke="{color}" stroke-opacity="0.7"/>'
-                 f'<text x="{badge_x + badge_w / 2:.0f}" y="{name_y - 7}" fill="{color}" font-size="20" '
-                 f'font-weight="700" text-anchor="middle">{esc(badge)}</text></g>')
 
-    width_chars = int((W - PAD * 2) / (DESC_SIZE * CHAR))
-    lines = textwrap.wrap(project["description"], width_chars)[:3]
-    desc_y = name_y + 56
+    # Letters come in one by one. A long name is set tighter, then smaller, to stay clear of its badge.
+    room = badge_x - PAD - 28
+    track = next((t for t in (10, 9, 8, 7, 6) if wordmark_width(project["name"], NAME_CAP, t) <= room), 6)
+    cap = min(NAME_CAP, NAME_CAP * room / wordmark_width(project["name"], NAME_CAP, track))
+    per_letter = TYPE_TIME / len(project["name"])
+    parts.append(wordmark(PAD + 2, name_y, project["name"], cap, INK, weight=2.1, track=track,
+                          letter=lambda i: f'class="l" style="animation-delay:{0.2 + i * per_letter:.2f}s"'))
+
+    mid = name_y - NAME_CAP / 2
+    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME:.2f}s">'
+                 f'<rect x="{badge_x:.0f}" y="{mid - 20:.0f}" width="{badge_w:.0f}" height="40" rx="20" '
+                 f'fill="{color}" fill-opacity="0.1" stroke="{color}" stroke-opacity="0.6"/>'
+                 + label(badge_x + badge_w / 2, mid + 7, badge, BADGE_SIZE, color, bold=True, anchor="middle") + "</g>")
+
+    desc_y = name_y + 58
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.15:.2f}s">')
-    for i, line in enumerate(lines):
-        parts.append(f'<text x="{PAD}" y="{desc_y + i * DESC_LINE}" fill="{SOFT_INK}" '
-                     f'font-size="{DESC_SIZE}">{esc(line)}</text>')
+    for i, line in enumerate(wrap(project["description"], DESC_SIZE, W - PAD * 2)[:3]):
+        parts.append(label(PAD, desc_y + i * DESC_LINE, line, DESC_SIZE, SOFT_INK))
     parts.append("</g>")
 
     tag_y = H - PAD - 38
     x = PAD
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.35:.2f}s">')
     for tag in project["tags"]:
-        tag_w = len(tag) * TAG_SIZE * CHAR + 28
+        tag_w = label_width(tag, TAG_SIZE) + 30
         parts.append(f'<rect x="{x:.0f}" y="{tag_y}" width="{tag_w:.0f}" height="38" rx="8" fill="{PANEL}" '
-                     f'stroke="{FRAME}"/><text x="{x + tag_w / 2:.0f}" y="{tag_y + 26}" fill="{INK}" '
-                     f'font-size="{TAG_SIZE}" text-anchor="middle">{esc(tag)}</text>')
+                     f'stroke="{FRAME}"/>' + label(x + tag_w / 2, tag_y + 26, tag, TAG_SIZE, INK, anchor="middle"))
         x += tag_w + 12
     parts.append("</g></svg>")
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)

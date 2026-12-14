@@ -16,6 +16,7 @@ import os
 import cv2
 import numpy as np
 
+from lettering import label, wordmark
 from theme import CYAN, FRAME, INK, MUTED, SOFT_INK, TITLEBAR_H, esc, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -86,8 +87,6 @@ def main():
     rows = ascii_rows(*prepared_image())
     css = ("@keyframes print{from{opacity:0}to{opacity:1}}"
            ".r{opacity:0;animation:print .25s ease-out both}"
-           "@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}"
-           ".k{animation:blink 1s step-end infinite}"
            "@keyframes scan{0%{opacity:.9;transform:translateY(0)}95%{opacity:.9}"
            f"100%{{opacity:0;transform:translateY({ART_H}px)}}}}"
            f".s{{opacity:0;animation:scan {SWEEP}s linear both}}")
@@ -107,15 +106,9 @@ def main():
     parts.append(f'<rect class="s tw" x="0" y="{ART_TOP}" width="{W}" height="3" fill="{CYAN}"/>')
 
     bar_y = H - STATUS_H
-    text_y = bar_y + 40
     parts.append(f'<line x1="0" y1="{bar_y}" x2="{W}" y2="{bar_y}" stroke="{FRAME}"/>')
-    status = f"$ whoami  {NAME}  ·  {ROLE}"
-    parts.append(f'<text x="{PAD + 4}" y="{text_y}" font-size="20" fill="{MUTED}" xml:space="preserve" '
-                 f'textLength="{len(status) * 12:.1f}" lengthAdjust="spacingAndGlyphs">'
-                 f'<tspan fill="{CYAN}">$</tspan> whoami  <tspan fill="{INK}" font-weight="700">{esc(NAME)}</tspan>'
-                 f'  ·  {esc(ROLE)}</text>')
-    cursor_x = PAD + 4 + len(status) * 20 * 0.6 + 8
-    parts.append(f'<rect class="k" x="{cursor_x:.0f}" y="{text_y - 17}" width="11" height="21" fill="{INK}"/>')
+    parts.append(wordmark(PAD + 6, bar_y + 41, NAME, 18, INK, weight=2.4))
+    parts.append(label(W - PAD - 4, bar_y + 40, ROLE, 22, MUTED, anchor="end"))
     parts.append("</svg>")
     write(OUT, parts)
 

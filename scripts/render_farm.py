@@ -18,6 +18,7 @@ import json
 import math
 import os
 
+from lettering import label
 from theme import GOLD, INK, MUTED, TITLEBAR_H, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -327,22 +328,14 @@ def month_labels(grid):
             for (ci, month), end in zip(starts, ends) if end - ci >= 3]
 
 
-def text(x, y, body, size=22, color=MUTED, anchor="start"):
-    return f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{color}" text-anchor="{anchor}">{body}</text>'
-
-
-def bold(value, color):
-    return f'<tspan fill="{color}" font-weight="700">{value}</tspan>'
-
-
 def field(data):
     grid = weeks(data["days"])
     # Right-aligned to the margin; a 54-week year tightens the columns slightly.
     pitch = min(PITCH, (W - 2 * PAD - DAY_LABEL_W + PITCH - BED) / len(grid))
     bed = min(BED, pitch - 4)
     x0 = W - PAD - (len(grid) - 1) * pitch - bed
-    out = [text(x0 + ci * pitch, MONTHS_Y, label) for ci, label in month_labels(grid)]
-    out += [text(PAD, FIELD_Y + d * PITCH + BED / 2 + 7, name, size=20) for d, name in [(1, "Mon"), (3, "Wed"), (5, "Fri")]]
+    out = [label(x0 + ci * pitch, MONTHS_Y, month, 23, MUTED) for ci, month in month_labels(grid)]
+    out += [label(PAD, FIELD_Y + d * PITCH + BED / 2 + 7, name, 21, MUTED) for d, name in [(1, "Mon"), (3, "Wed"), (5, "Fri")]]
     best = data["best_day"]["date"]
     for ci, column in enumerate(grid):
         x = x0 + ci * pitch
@@ -363,16 +356,16 @@ def field(data):
 def footer(data):
     best = data["best_day"]
     when = datetime.date.fromisoformat(best["date"]).strftime("%b %-d")
-    dot = "&#160;&#160;&#183;&#160;&#160;"
-    out = [text(PAD, FOOTER_Y, f'{bold(format(data["total_contributions"], ","), BEDS[4])} contributions in the last year{dot}'
-                               f'{bold(data["active_days"], INK)} days planted{dot}'
-                               f'best harvest {bold(best["count"], GOLD)} on {when}', size=24)]
+    out = [label(PAD, FOOTER_Y, [
+        (f'{data["total_contributions"]:,}', BEDS[4], True), (" contributions in the last year   ·   ", MUTED, False),
+        (str(data["active_days"]), INK, True), (" days planted   ·   best harvest ", MUTED, False),
+        (str(best["count"]), GOLD, True), (f" on {when}", MUTED, False)], 26, MUTED)]
     x = W - PAD - 60
-    out.append(text(W - PAD, FOOTER_Y, "More", anchor="end"))
+    out.append(label(W - PAD, FOOTER_Y, "More", 23, MUTED, anchor="end"))
     for color in reversed(BEDS):
         x -= PITCH
         out.append(f'<rect x="{x}" y="{FOOTER_Y - 19}" width="{BED}" height="{BED}" rx="5" fill="{color}"/>')
-    out.append(text(x - 12, FOOTER_Y, "Less", anchor="end"))
+    out.append(label(x - 12, FOOTER_Y, "Less", 23, MUTED, anchor="end"))
     return out
 
 
