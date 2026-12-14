@@ -104,7 +104,7 @@ def main():
         ("avg / active day", data["avg_per_active_day"], "", "contributions", INK),
     ]
 
-    parts = window(W, H, "~$ ./stats.sh", scale=SCALE, css=CSS)
+    parts = window(W, H, "~$ neofetch --stats", scale=SCALE, css=CSS)
 
     for i, (label, value, suffix, caption, color) in enumerate(tiles):
         x = PAD + (i % 2) * (TILE_W + GAP)

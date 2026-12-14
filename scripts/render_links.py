@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Render one compact link chip per entry in data/links.json into
-assets/links/<id>.svg. The README sets them in a single row under the header,
+assets/links/<id>.svg. The README sets them in a single row at the bottom,
 each wrapped in its own link; they fade up one after another.
 
 Chips are drawn at 2x and shown at half size in the README.

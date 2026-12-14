@@ -91,7 +91,7 @@ def main():
            "@keyframes scan{0%{opacity:.9;transform:translateY(0)}95%{opacity:.9}"
            f"100%{{opacity:0;transform:translateY({ART_H}px)}}}}"
            f".s{{opacity:0;animation:scan {SWEEP}s linear both}}")
-    parts = window(W, H, "~$ ./portrait.sh", scale=SCALE, css=css)
+    parts = window(W, H, "~$ neofetch", scale=SCALE, css=css)
 
     font = CELL_H * 0.9
     for i, line in enumerate(rows):

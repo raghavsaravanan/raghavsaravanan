@@ -1,51 +1,15 @@
 [
   {
-    "name": "Groovely",
-    "repo": "Groovely",
-    "badge": "Full-Stack",
-    "description": "Dance app with AI pose analysis of your routines, video challenges, and social competition.",
-    "tags": [
-      "React",
-      "FastAPI",
-      "MediaPipe",
-      "Supabase"
-    ]
-  },
-  {
-    "name": "Issue-to-PR Agent",
-    "repo": "Issue-to-PR-Autonomous-Agent",
-    "slug": "issue-to-pr",
-    "badge": "AI Agent",
-    "description": "Label a GitHub issue, get a review-ready pull request back. The agent only opens a PR after the real test suite passes.",
-    "tags": [
-      "Python",
-      "Gemini",
-      "GitHub Actions"
-    ]
-  },
-  {
-    "name": "George",
-    "repo": "George",
-    "badge": "Voice AI",
-    "description": "Hands-free voice agent for auto mechanics. Ask for torque and install specs out loud and get a short answer grounded in shop manuals.",
-    "tags": [
-      "Python",
-      "Vapi",
-      "Qdrant",
-      "RAG"
-    ]
-  },
-  {
-    "name": "GitVenture",
-    "repo": "GitVenture",
-    "badge": "HackRice 2026",
+    "name": "CARVIS",
+    "repo": "CARVIS",
+    "badge": "HackUTD 2026",
     "highlight": true,
-    "description": "Turns GitHub issues into RPG quests. A Chrome extension puts AI-rated XP on every issue, and XP only unlocks when a maintainer merges your PR.",
+    "description": "Voice-first iOS assistant for auto technicians. Ask out loud and get vehicle-specific repair answers grounded in reviewed sources, or a clear refusal.",
     "tags": [
-      "TypeScript",
-      "React",
-      "Gemini",
-      "Postgres"
+      "SwiftUI",
+      "FastAPI",
+      "Vapi",
+      "Nemotron"
     ]
   },
   {
@@ -62,16 +26,52 @@
     ]
   },
   {
-    "name": "CARVIS",
-    "repo": "CARVIS",
-    "badge": "HackUTD 2026",
+    "name": "GitVenture",
+    "repo": "GitVenture",
+    "badge": "HackRice 2026",
     "highlight": true,
-    "description": "Voice-first iOS assistant for auto technicians. Ask out loud and get vehicle-specific repair answers grounded in reviewed sources, or a clear refusal.",
+    "description": "Turns GitHub issues into RPG quests. A Chrome extension puts AI-rated XP on every issue, and XP only unlocks when a maintainer merges your PR.",
     "tags": [
-      "SwiftUI",
-      "FastAPI",
+      "TypeScript",
+      "React",
+      "Gemini",
+      "Postgres"
+    ]
+  },
+  {
+    "name": "George",
+    "repo": "George",
+    "badge": "Voice AI",
+    "description": "Hands-free voice agent for auto mechanics. Ask for torque and install specs out loud and get a short answer grounded in shop manuals.",
+    "tags": [
+      "Python",
       "Vapi",
-      "Nemotron"
+      "Qdrant",
+      "RAG"
+    ]
+  },
+  {
+    "name": "Issue-to-PR Agent",
+    "repo": "Issue-to-PR-Autonomous-Agent",
+    "slug": "issue-to-pr",
+    "badge": "AI Agent",
+    "description": "Label a GitHub issue, get a review-ready pull request back. The agent only opens a PR after the real test suite passes.",
+    "tags": [
+      "Python",
+      "Gemini",
+      "GitHub Actions"
+    ]
+  },
+  {
+    "name": "Groovely",
+    "repo": "Groovely",
+    "badge": "Full-Stack",
+    "description": "Dance app with AI pose analysis of your routines, video challenges, and social competition.",
+    "tags": [
+      "React",
+      "FastAPI",
+      "MediaPipe",
+      "Supabase"
     ]
   }
 ]

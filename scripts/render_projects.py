@@ -12,13 +12,13 @@ import json
 import os
 import textwrap
 
-from theme import CYAN, FRAME, GOLD, INK, MUTED, PANEL, SOFT_INK, TITLEBAR_H, esc, type_in, window, write
+from theme import CYAN, FRAME, GOLD, INK, PANEL, SOFT_INK, TITLEBAR_H, esc, type_in, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "projects.json")
 OUT_DIR = os.path.join(ROOT, "assets", "projects")
 
-W, H = 840, 430
+W, H = 840, 384
 SCALE = 2
 PAD = 36
 NAME_SIZE = 46
@@ -42,16 +42,13 @@ def title_case(text):
 
 def card(project):
     slug = project.get("slug", project["repo"].lower())
-    prompt_y = TITLEBAR_H * SCALE + 46
-    name_y = prompt_y + 66
+    name_y = TITLEBAR_H * SCALE + 72
     chars = len(project["name"])
     char_w = NAME_SIZE * CHAR
     type_css, cover, _ = type_in("n", PAD, name_y, NAME_SIZE, chars, char_w, 0.2,
-                                 per_char=TYPE_TIME / chars, cursor=CYAN, keep_cursor=True)
+                                 per_char=TYPE_TIME / chars, cursor=CYAN)
     parts = window(W, H, f"~/projects/{slug}", scale=SCALE, css=CSS + type_css)
 
-    parts.append(f'<text x="{PAD}" y="{prompt_y}" fill="{MUTED}" font-size="20">'
-                 f'<tspan fill="{CYAN}">$</tspan> cat README.md | head -1</text>')
     parts.append(f'<text x="{PAD}" y="{name_y}" fill="{INK}" font-size="{NAME_SIZE}" font-weight="700" '
                  f'textLength="{chars * char_w:.1f}" lengthAdjust="spacingAndGlyphs">{esc(project["name"])}</text>')
     parts.append(cover)
