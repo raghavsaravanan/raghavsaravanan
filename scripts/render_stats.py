@@ -12,7 +12,7 @@ import datetime
 import json
 import os
 
-from lettering import label, label_width, wordmark, wordmark_width
+from lettering import label, label_width, pixel, pixel_width
 from theme import CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, TITLEBAR_H, VIOLET, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -26,9 +26,8 @@ TILE_W = (W - PAD * 2 - GAP) / 2
 TILE_H = 128
 TILES_TOP = TITLEBAR_H * SCALE + PAD
 LANG_TOP = TILES_TOP + 3 * TILE_H + 2 * GAP + GAP
-LANG_H = 132
-CHART_TOP = LANG_TOP + LANG_H + GAP
-CHART_H = H - PAD - CHART_TOP
+LANG_H = 132                           # with one row of legend; each extra row adds LEGEND_LINE
+LEGEND_LINE = 30
 
 # GitHub's linguist colors, except Python and PLpgSQL, whose official blues are
 # indistinguishable from TypeScript's in a thin bar.
@@ -36,7 +35,7 @@ LANG_COLORS = {"TypeScript": "#3178c6", "Python": "#ffd43b", "JavaScript": "#f1e
                "HTML": "#e34c26", "PLpgSQL": "#2dd4bf", "Swift": "#f05138", "Shell": "#89e051"}
 FALLBACK_COLORS = [CYAN, VIOLET, GOLD, GREEN, MUTED]
 
-NUMBER_CAP = 30
+NUMBER_PX = 6                          # one pixel of the big numbers; caps are 5 pixels tall
 STAGGER, SLIDE, COUNT, FRAMES = 0.12, 0.45, 1.1, 18
 
 CSS = (
@@ -75,16 +74,16 @@ def count_up(x, y, value, suffix, color, start):
             cls, style = "cf", f"animation:show {frame:.3f}s {on:.3f}s"
         else:
             cls, style = "cl", f"animation:show 1s {on:.3f}s forwards"
-        out.append(f'<g class="{cls}" style="{style}">' + wordmark(x + 2, y, number, NUMBER_CAP, color, weight=2.2))
+        out.append(f'<g class="{cls}" style="{style}">' + pixel(x, y, number, NUMBER_PX, color, bold=True))
         if suffix:
-            out.append(label(x + wordmark_width(number, NUMBER_CAP) + 16, y, suffix, 24, MUTED))
+            out.append(label(x + pixel_width(number, NUMBER_PX, bold=True) + 14, y, suffix, MUTED))
         out.append("</g>")
     return out
 
 
 def panel(x, y, w, h, title):
     return [f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="10" fill="{PANEL}" stroke="{FRAME}"/>',
-            label(x + 22, y + 36, title, 22, MUTED)]
+            label(x + 22, y + 36, title, MUTED)]
 
 
 def main():
@@ -115,36 +114,46 @@ def main():
         parts.append(f'<g class="t" style="animation-delay:{start:.2f}s">')
         parts += panel(x, y, TILE_W, TILE_H, title)
         parts += count_up(round(x + 22, 1), y + 84, value, suffix, color, start + SLIDE * 0.6)
-        parts.append(label(x + 22, y + 114, caption, 19, MUTED))
+        parts.append(label(x + 22, y + 112, caption, MUTED))
         parts.append("</g>")
 
     lang_start = len(tiles) * STAGGER + 0.3
     parts.append(f'<g class="t" style="animation-delay:{lang_start:.2f}s">')
-    parts += panel(PAD, LANG_TOP, W - PAD * 2, LANG_H, "languages")
     bar_x, bar_y, bar_w = PAD + 22, LANG_TOP + 56, W - PAD * 2 - 44
     langs = repos["languages"]
+    # The legend wraps onto as many rows as it needs; the chart below gives up the room.
+    legend, legend_x, row = [], bar_x, 0
+    for lang in langs:
+        share = f"{lang['name']} {lang['share']:.0%}"
+        width = 18 + label_width(share)
+        if legend_x > bar_x and legend_x + width > bar_x + bar_w:
+            legend_x, row = bar_x, row + 1
+        legend.append((legend_x, row, share))
+        legend_x += width + 22
+    lang_h = LANG_H + row * LEGEND_LINE
+    chart_top = LANG_TOP + lang_h + GAP
+    chart_h = H - PAD - chart_top
+
+    parts += panel(PAD, LANG_TOP, W - PAD * 2, lang_h, "languages")
     shown_total = sum(lang["share"] for lang in langs) or 1
     cursor = bar_x
-    legend_x = bar_x
-    for i, lang in enumerate(langs):
+    for i, (lang, (legend_x, row, share)) in enumerate(zip(langs, legend)):
         color = LANG_COLORS.get(lang["name"], FALLBACK_COLORS[i % len(FALLBACK_COLORS)])
         seg = bar_w * lang["share"] / shown_total
-        parts.append(f'<rect class="w" x="{cursor:.1f}" y="{bar_y}" width="{max(seg - 3, 2):.1f}" height="16" '
-                     f'rx="4" fill="{color}" style="animation-delay:{lang_start + 0.3 + i * 0.12:.2f}s"/>')
+        parts.append(f'<rect class="w" x="{cursor:.0f}" y="{bar_y}" width="{max(seg - 4, 2):.0f}" height="16" '
+                     f'fill="{color}" style="animation-delay:{lang_start + 0.3 + i * 0.12:.2f}s"/>')
         cursor += seg
-        share = f"{lang['name']} {lang['share']:.0%}"
-        parts.append(f'<circle cx="{legend_x + 6}" cy="{LANG_TOP + 103}" r="6" fill="{color}"/>')
-        label_w = label_width(share, 19)
-        parts.append(label(legend_x + 18, LANG_TOP + 109, share, 19, INK))
-        legend_x += 18 + label_w + 22
+        y = LANG_TOP + 109 + row * LEGEND_LINE
+        parts.append(f'<rect x="{legend_x}" y="{y - 14}" width="12" height="12" fill="{color}"/>')
+        parts.append(label(legend_x + 18, y, share, INK))
     parts.append("</g>")
 
     chart_start = lang_start + 0.5
     parts.append(f'<g class="t" style="animation-delay:{chart_start:.2f}s">')
-    parts += panel(PAD, CHART_TOP, W - PAD * 2, CHART_H, "contributions per month")
+    parts += panel(PAD, chart_top, W - PAD * 2, chart_h, "contributions per month")
     parts.append("</g>")
     monthly = data["monthly"]
-    plot_top, plot_bottom = CHART_TOP + 66, CHART_TOP + CHART_H - 40
+    plot_top, plot_bottom = chart_top + 66, chart_top + chart_h - 40
     plot_left, plot_right = PAD + 22, W - PAD - 22
     slot = (plot_right - plot_left) / len(monthly)
     bar = slot * 0.6
@@ -155,11 +164,11 @@ def main():
         delay = chart_start + 0.3 + i * 0.06
         color = GREEN if month["total"] == peak else "#26a641"
         parts.append(f'<rect class="b" x="{x:.1f}" y="{plot_bottom - h:.1f}" width="{bar:.1f}" height="{h:.1f}" '
-                     f'rx="3" fill="{color}" style="animation-delay:{delay:.2f}s"/>')
+                     f'fill="{color}" style="animation-delay:{delay:.2f}s"/>')
         initial = datetime.date.fromisoformat(month["month"] + "-01").strftime("%b")[0]
-        parts.append(label(x + bar / 2, plot_bottom + 27, initial, 18, MUTED, anchor="middle"))
+        parts.append(label(x + bar / 2, plot_bottom + 27, initial, MUTED, anchor="middle"))
         if month["total"]:
-            parts.append(label(x + bar / 2, plot_bottom - h - 9, str(month["total"]), 18, INK, bold=True, anchor="middle",
+            parts.append(label(x + bar / 2, plot_bottom - h - 9, str(month["total"]), INK, bold=True, anchor="middle",
                                attrs=f'class="t" style="animation-delay:{delay + 0.5:.2f}s"'))
     parts.append("</svg>")
     write(OUT, parts)

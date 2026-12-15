@@ -5,7 +5,7 @@
      Rows are 840px wide: 413 + 413 or 4 x 200, with three spaces between images as the gutter. -->
 
 <p align="center">
-<img src="./assets/farm.svg" width="840" alt="Raghav's GitHub contributions over the last year, drawn as a pixel-art farm at dusk: each day is a bed in the field, greener with more contributions, with a tractor driving past a barn above it. Refreshed daily." />
+<img src="./assets/farm.svg" width="840" alt="Raghav's GitHub contributions over the last year, drawn as a pixel-art farm at dusk: each day is a plot of soil whose crop grows from sprout to golden harvest with more contributions, colored by season, with a tractor driving past a barn above it. Refreshed daily." />
 </p>
 
 <p align="center">

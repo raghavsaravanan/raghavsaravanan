@@ -1,11 +1,11 @@
 """Shared palette and the terminal-window chrome every card is drawn inside."""
 import html
 
-from lettering import definitions, label, label_width
+from lettering import label, label_width
 
 USER = "raghavsaravanan"
 PROMPT_USER = "raghav"
-# Only the ASCII portrait is set in a real font; everything else is drawn by lettering.py.
+# Only the ASCII portrait is set in a real font; everything else is drawn in pixels by lettering.py.
 FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 
 BG_TOP = "#111722"
@@ -65,17 +65,16 @@ def window(width, height, title, scale=1.0, css=""):
     for i, color in enumerate(["#ff5f56", "#ffbd2e", "#27c93f"]):
         parts.append(f'<circle cx="{(20 + i * 18) * scale}" cy="{bar / 2}" r="{dot_r}" fill="{color}"/>')
     caption = f"{PROMPT_USER}@github: {title}"
-    size = 13 * scale
-    label_w = label_width(caption, size)
+    px = round(scale)
+    label_w = label_width(caption, px)
     # Centered, unless a long title would crowd the traffic-light dots.
     center = max(width / 2, (20 + 2 * 18 + 5.5) * scale + 16 * scale + label_w / 2)
-    parts.append(label(center, bar / 2 + 4.5 * scale, caption, size, MUTED, anchor="middle"))
+    parts.append(label(center, bar / 2 + 4 * scale, caption, MUTED, px=px, anchor="middle"))
     return parts
 
 
 def write(path, parts):
     svg = "".join(parts)
-    svg = svg.replace("</style>", "</style>" + definitions(svg), 1)
     with open(path, "w") as f:
         f.write(svg)
     print(f"wrote {path} ({len(svg) // 1024} KB)")

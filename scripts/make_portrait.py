@@ -16,7 +16,7 @@ import os
 import cv2
 import numpy as np
 
-from lettering import label, wordmark
+from lettering import label, pixel
 from theme import CYAN, FRAME, INK, MUTED, SOFT_INK, TITLEBAR_H, esc, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -107,8 +107,8 @@ def main():
 
     bar_y = H - STATUS_H
     parts.append(f'<line x1="0" y1="{bar_y}" x2="{W}" y2="{bar_y}" stroke="{FRAME}"/>')
-    parts.append(wordmark(PAD + 6, bar_y + 41, NAME, 18, INK, weight=2.4))
-    parts.append(label(W - PAD - 4, bar_y + 40, ROLE, 22, MUTED, anchor="end"))
+    parts.append(pixel(PAD + 6, bar_y + 40, NAME, 3, INK, bold=True))
+    parts.append(label(W - PAD - 4, bar_y + 41, ROLE, MUTED, anchor="end"))
     parts.append("</svg>")
     write(OUT, parts)
 

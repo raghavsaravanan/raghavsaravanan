@@ -2,8 +2,9 @@
 """
 Render the last year of contributions as a pixel-art farm.
 
-The contribution graph is the field: one bed per day, bare until something grows
-on it. Above it sits a dusk landscape (hills, barn, silo, pines, windpump) with a
+The contribution graph is the field: one plot of plowed soil per day, with a crop
+that grows taller the more was contributed that day (sprout, leafy plant, budding
+stalk, ripe golden crop), colored for the season its week falls in. Above it sits a dusk landscape (hills, barn, silo, pines, windpump) with a
 tractor driving along the top of the field and two hens feeding by the barn.
 
 The landscape is painted on a coarse grid of U-pixel blocks and written out as one
@@ -35,14 +36,41 @@ STAND = 50                             # row everything on the grass stands on
 
 PAD = 40
 DAY_LABEL_W = 58
-PITCH, BED = 29, 24
+PITCH, BED = 28, 24                    # plot spacing and size; a plot is 8 x 8 sprite pixels
+SP = BED // 8                          # one sprite pixel, in SVG units
 MONTHS_Y = TOP + ROWS * U + 40
 FIELD_Y = MONTHS_Y + 18
 FOOTER_Y = FIELD_Y + 7 * PITCH + 46
 H = FOOTER_Y + 36
 
-# Empty beds stay close to the background so the planted ones carry the picture.
-BEDS = ["#1a212b", "#17603a", "#1f8f48", "#35c062", "#7ee787"]
+SOIL, FURROW = "#161b22", "#21262d"
+
+# Contributions in a day -> growth stage: 0, 1-3, 4-9, 10-19, 20+.
+STAGE_AT = [1, 4, 10, 20]
+
+# Crop sprites, 8 x 8 with the furrow as the bottom row. Keys: d stalk, m leaf, l lit leaf,
+# t tip (bud or grain), h grain highlight.
+CROPS = [
+    [],
+    ["........", "........", "........", ".ll..ll.",
+     "..lmml..", "...dd...", "...dd..."],
+    ["........", "........", "...ll...", "..lmml..",
+     "ll.mm.ll", ".lmddml.", "...dd..."],
+    ["...tt...", "...tt...", ".l.dd...", ".lldd.l.",
+     "...ddll.", ".llmd...", "...dd..."],
+    [".t.hh.t.", ".thtth.t", "..tttt..", "l..dd..l",
+     "ll.dd.ll", ".lmddml.", "...dd..."],
+]
+
+# Season -> (stalk, leaf, lit leaf, bud tip, ripe grain, grain highlight).
+SEASONS = {
+    "winter": ("#4c6b66", "#62877f", "#7ba39c", "#a9cbc4", "#f6c96b", "#ffe3a3"),
+    "spring": ("#2ea043", "#3fb950", "#56d364", "#a6f0b4", "#f6c96b", "#ffe3a3"),
+    "summer": ("#238636", "#2ea043", "#3fb950", "#f6c96b", "#f6c96b", "#ffe3a3"),
+    "autumn": ("#d97742", "#e8964f", "#f0b25c", "#f6c96b", "#f6c96b", "#ffe3a3"),
+}
+MONTH_SEASON = {12: "winter", 1: "winter", 2: "winter", 3: "spring", 4: "spring", 5: "spring",
+                6: "summer", 7: "summer", 8: "summer", 9: "autumn", 10: "autumn", 11: "autumn"}
 
 SKY = [(0, "#111722"), (10, "#1a2238"), (19, "#2f2f52"), (26, "#5a4168"), (32, "#a05d63"), (38, "#d98a5c")]
 SKY_BAND = 3                           # rows per flat band of sky
@@ -51,8 +79,8 @@ FAR, MID, NEAR = "#37375c", "#26304c", "#1b3138"
 GROUND = ["#3f9d55", "#2c7a44", "#256a3c", "#256a3c", "#256a3c", "#1d5532", "#173f2a", "#13291f", "#101b19"]
 
 CSS = (
-    "@keyframes grow{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}"
-    ".g{transform-box:fill-box;transform-origin:center;animation:grow .4s ease-out both}"
+    "@keyframes grow{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
+    ".g{animation:grow .45s ease-out both}"
     "@keyframes f0{0%,49.9%{opacity:1}50%,100%{opacity:0}}"
     "@keyframes f1{0%,49.9%{opacity:0}50%,100%{opacity:1}}"
     ".k0{animation:f0 .5s linear infinite}.k1{opacity:0;animation:f1 .5s linear infinite}"
@@ -328,28 +356,66 @@ def month_labels(grid):
             for (ci, month), end in zip(starts, ends) if end - ci >= 3]
 
 
+def stage(count):
+    return sum(count >= at for at in STAGE_AT)
+
+
+def crop_defs():
+    """One <symbol> per season and stage, a path per color, placed with <use>."""
+    out = []
+    for season, (stalk, leaf, lit, bud, grain, glint) in SEASONS.items():
+        for level, rows in enumerate(CROPS[1:], 1):
+            tip = bud if level == 3 else grain
+            colors = {"d": stalk, "m": leaf, "l": lit, "t": tip, "h": glint}
+            paths = {}
+            for j, row in enumerate(rows):
+                for i, key in enumerate(row):
+                    if key in colors:
+                        paths.setdefault(colors[key], []).append(f"M{i * SP} {j * SP}h{SP}v{SP}h{-SP}z")
+            out.append(f'<symbol id="{season[0]}{level}" overflow="visible">' + "".join(
+                f'<path fill="{c}" d="{"".join(d)}"/>' for c, d in paths.items()) + "</symbol>")
+    return "<defs>" + "".join(out) + "</defs>"
+
+
+def plot(x, y):
+    """Plowed soil with a furrow along the bottom row, as path segments."""
+    return f"M{x} {y}h{BED}v{BED - SP}h{-BED}z", f"M{x} {y + BED - SP}h{BED}v{SP}h{-BED}z"
+
+
+def season_of(column):
+    return MONTH_SEASON[int(next(day for day in column if day)["date"][5:7])]
+
+
 def field(data):
     grid = weeks(data["days"])
     # Right-aligned to the margin; a 54-week year tightens the columns slightly.
     pitch = min(PITCH, (W - 2 * PAD - DAY_LABEL_W + PITCH - BED) / len(grid))
-    bed = min(BED, pitch - 4)
-    x0 = W - PAD - (len(grid) - 1) * pitch - bed
-    out = [label(x0 + ci * pitch, MONTHS_Y, month, 23, MUTED) for ci, month in month_labels(grid)]
-    out += [label(PAD, FIELD_Y + d * PITCH + BED / 2 + 7, name, 21, MUTED) for d, name in [(1, "Mon"), (3, "Wed"), (5, "Fri")]]
+    x0 = round(W - PAD - (len(grid) - 1) * pitch - BED)
+    out = [label(x0 + ci * pitch, MONTHS_Y, month, MUTED) for ci, month in month_labels(grid)]
+    out += [label(PAD, FIELD_Y + d * PITCH + BED / 2 + 8, name, MUTED) for d, name in [(1, "Mon"), (3, "Wed"), (5, "Fri")]]
     best = data["best_day"]["date"]
+    soil, furrows, crops, ring = [], [], [], ""
     for ci, column in enumerate(grid):
-        x = x0 + ci * pitch
+        x = round(x0 + ci * pitch)
+        season = season_of(column)
+        planted = []
         for d, day in enumerate(column):
             if not day:
                 continue
             y = FIELD_Y + d * PITCH
-            level = min(day["level"], 4)
-            shape = f'x="{x:.1f}" y="{y}" width="{bed:.1f}" height="{BED}" rx="5"'
-            out.append(f'<rect {shape} fill="{BEDS[0]}"/>')
+            ground, furrow = plot(x, y)
+            soil.append(ground)
+            furrows.append(furrow)
+            level = stage(day["count"])
             if level:
-                ring = f' stroke="{GOLD}" stroke-width="3"' if day["date"] == best else ""
-                out.append(f'<rect class="g" {shape} fill="{BEDS[level]}"{ring} '
-                           f'style="animation-delay:{.2 + ci * .025:.2f}s"/>')
+                planted.append(f'<use href="#{season[0]}{level}" x="{x}" y="{y}"/>')
+            if day["date"] == best:
+                ring = (f'<rect x="{x - 2}" y="{y - 2}" width="{BED + 4}" height="{BED + 4}" fill="none" '
+                        f'stroke="{GOLD}" stroke-width="2"/>')
+        if planted:
+            crops.append(f'<g class="g" style="animation-delay:{.2 + ci * .025:.2f}s">{"".join(planted)}</g>')
+    out.append(f'<g shape-rendering="crispEdges"><path fill="{SOIL}" d="{"".join(soil)}"/>'
+               f'<path fill="{FURROW}" d="{"".join(furrows)}"/>{"".join(crops)}{ring}</g>')
     return out
 
 
@@ -357,15 +423,23 @@ def footer(data):
     best = data["best_day"]
     when = datetime.date.fromisoformat(best["date"]).strftime("%b %-d")
     out = [label(PAD, FOOTER_Y, [
-        (f'{data["total_contributions"]:,}', BEDS[4], True), (" contributions in the last year   ·   ", MUTED, False),
-        (str(data["active_days"]), INK, True), (" days planted   ·   best harvest ", MUTED, False),
-        (str(best["count"]), GOLD, True), (f" on {when}", MUTED, False)], 26, MUTED)]
+        (f'{data["total_contributions"]:,}', SEASONS["spring"][2], True), (" contributions in the last year  ·  ", MUTED, False),
+        (str(data["active_days"]), INK, True), (" days planted  ·  best harvest ", MUTED, False),
+        (str(best["count"]), GOLD, True), (f" on {when}", MUTED, False)], MUTED)]
+    # The key shows this week's season, so it matches the right edge of the field.
+    season = MONTH_SEASON[int(data["days"][-1]["date"][5:7])]
     x = W - PAD - 60
-    out.append(label(W - PAD, FOOTER_Y, "More", 23, MUTED, anchor="end"))
-    for color in reversed(BEDS):
+    out.append(label(W - PAD, FOOTER_Y, "More", MUTED, anchor="end"))
+    keys = []
+    for level in reversed(range(len(CROPS))):
         x -= PITCH
-        out.append(f'<rect x="{x}" y="{FOOTER_Y - 19}" width="{BED}" height="{BED}" rx="5" fill="{color}"/>')
-    out.append(label(x - 12, FOOTER_Y, "Less", 23, MUTED, anchor="end"))
+        y = FOOTER_Y - 19
+        ground, furrow = plot(x, y)
+        keys.append(f'<path fill="{SOIL}" d="{ground}"/><path fill="{FURROW}" d="{furrow}"/>')
+        if level:
+            keys.append(f'<use href="#{season[0]}{level}" x="{x}" y="{y}"/>')
+    out.append(f'<g shape-rendering="crispEdges">{"".join(keys)}</g>')
+    out.append(label(x - 12, FOOTER_Y, "Less", MUTED, anchor="end"))
     return out
 
 
@@ -377,6 +451,7 @@ def main():
     parts.append(f'<clipPath id="scene"><rect x="1" y="{TOP + 1}" width="{W - 2}" height="{ROWS * U}"/></clipPath>')
     parts.append('<g clip-path="url(#scene)" shape-rendering="crispEdges">')
     parts += [sky(), stars(), cloud_svg, land(), wheel(248, STAND - 20), hens(), tractor_svg, "</g>"]
+    parts.append(crop_defs())
     parts += field(data)
     parts += footer(data)
     parts.append("</svg>")
