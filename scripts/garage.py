@@ -107,8 +107,8 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
                 color = _shade(color, WARM[-1], 0.22 * (1 - dx / 4))
         return color
 
-    # Right side wall, receding: ribbed, in shadow.
-    for c in range(right, cols):
+    # Right side wall, receding: ribbed, in shadow; six columns deep however wide the scene is.
+    for c in range(right, min(cols, right + 6)):
         t = c - right
         col_top = top + 1 + t
         for y in range(col_top, ground + 1 - t // 3):
@@ -183,7 +183,8 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
         art.rect(x - 1, ground - 1, 4, 1, "#3d4558")
     lift_y = bay_top + 22
     art.rect(bx + 1, lift_y, bw - 2, 1, "#6b7487")
-    art.sprite(bx + 2, lift_y - len(CAR), CAR, CAR_COLORS)
+    inner = (bx + 3, bx + bw - 4)                  # the clear space between the posts
+    art.sprite((inner[0] + inner[1] + 1 - len(CAR[0])) // 2, lift_y - len(CAR), CAR, CAR_COLORS)
     art.rect(bx + 4, ground - 2, bw - 8, 2, _shade(FLOOR[-1], "#000000", 0.35))   # shadow under the car
     art.rect(bx + bw // 2, ground - 5, 1, 3, "#3d4558")
     art.px[bx + bw // 2, ground - 6] = "#fff1c9"
@@ -254,7 +255,7 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
         f'<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="{x0}" y1="0" x2="{fade_to}" y2="0">'
         '<stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>'
         f'<mask id="m"><rect width="{card_w}" height="{card_h}" fill="url(#fade)"/></mask>'
-        f'<clipPath id="c"><rect x="2" y="2" width="{card_w - 4}" height="{card_h - 4}" rx="{radius - 2}"/></clipPath>'
+        f'<clipPath id="c"><rect x="12" y="12" width="{card_w - 24}" height="{card_h - 24}"/></clipPath>'
         "</defs>"
         f'<g clip-path="url(#c)"><g mask="url(#m)" shape-rendering="crispEdges">{art.svg()}'
         f'{"".join(glints)}{frames([ripple.svg(), ""], 3.2)}<g class="ov"><g class="fk">{flicker.svg()}</g></g>'

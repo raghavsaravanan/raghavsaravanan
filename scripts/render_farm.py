@@ -21,7 +21,7 @@ import os
 
 from lettering import label
 from motion import MOTION_CSS, frames
-from theme import GOLD, INK, MUTED, STROKE, TITLEBAR_H, window, write
+from theme import FRAME_INSET, GOLD, INK, MUTED, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "stats.json")
@@ -31,7 +31,7 @@ SCALE = 2
 W = 1680
 U = 6                                  # one art pixel, in SVG units
 COLS, ROWS = W // U, 54                # landscape size in art pixels
-TOP = TITLEBAR_H * SCALE
+TOP = FRAME_INSET                      # the scene starts right under the frame
 HORIZON = 45                           # row where the grass starts
 STAND = 50                             # row everything on the grass stands on
 
@@ -477,8 +477,9 @@ def main():
     data = json.load(open(SRC))
     cloud_css, cloud_svg = clouds()
     tractor_css, tractor_svg = tractor()
-    parts = window(W, H, "~$ ./farm.sh", scale=SCALE, css=CSS + cloud_css + tractor_css + MOTION_CSS)
-    parts.append(f'<clipPath id="scene"><rect x="{STROKE}" y="{TOP + 1}" width="{W - 2 * STROKE}" height="{ROWS * U}"/></clipPath>')
+    parts = window(W, H, scale=SCALE, css=CSS + cloud_css + tractor_css + MOTION_CSS,
+                   deco=("vine-l", "vine-r", "grass"))
+    parts.append(f'<clipPath id="scene"><rect x="{FRAME_INSET}" y="{TOP + 1}" width="{W - 2 * FRAME_INSET}" height="{ROWS * U}"/></clipPath>')
     parts.append('<g clip-path="url(#scene)" shape-rendering="crispEdges">')
     parts += [sky(), stars(), cloud_svg, land(), wheel(248, STAND - 20), ambient(), hens(), tractor_svg, "</g>"]
     parts.append(crop_defs())

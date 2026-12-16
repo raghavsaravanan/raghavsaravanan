@@ -18,7 +18,7 @@ import numpy as np
 
 from lettering import BODY_PX, label, label_width, pixel
 from motion import MOTION_CSS, frames, sweep
-from theme import CYAN, FRAME, INK, MUTED, SOFT_INK, STROKE, TITLEBAR_H, esc, window, write
+from theme import CYAN, FRAME, FRAME_INSET, INK, MUTED, SOFT_INK, STROKE, esc, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PHOTO = os.path.join(ROOT, "source", "avatar.jpg")
@@ -29,7 +29,7 @@ W, H = 840, 880  # matches assets/stats.svg
 SCALE = 2
 PAD = 20
 STATUS_H = 124                         # name, then role
-ART_TOP = TITLEBAR_H * SCALE + 8
+ART_TOP = FRAME_INSET + 16
 ART_W = W - PAD * 2
 ART_H = H - ART_TOP - STATUS_H - 8
 
@@ -93,7 +93,7 @@ def main():
            f"100%{{opacity:0;transform:translateY({ART_H}px)}}}}"
            f".s{{opacity:0;animation:scan {SWEEP}s linear both}}"
            + sweep("rs", ART_H, 16.0, 0.22, steps=48) + MOTION_CSS)
-    parts = window(W, H, "~$ neofetch", scale=SCALE, css=css)
+    parts = window(W, H, scale=SCALE, css=css, deco=("lantern-r", "vine-l-plain"))
 
     font = CELL_H * 0.9
     for i, line in enumerate(rows):
@@ -106,10 +106,10 @@ def main():
             f'style="animation-delay:{SWEEP * i / ROWS:.3f}s">{esc(line)}</text>'
         )
 
-    parts.append(f'<rect class="s tw" x="0" y="{ART_TOP}" width="{W}" height="3" fill="{CYAN}"/>')
+    parts.append(f'<rect class="s tw" x="{FRAME_INSET}" y="{ART_TOP}" width="{W - 2 * FRAME_INSET}" height="3" fill="{CYAN}"/>')
 
     bar_y = H - STATUS_H
-    parts.append(f'<line x1="0" y1="{bar_y}" x2="{W}" y2="{bar_y}" stroke="{FRAME}" stroke-width="{STROKE}"/>')
+    parts.append(f'<line x1="{FRAME_INSET}" y1="{bar_y}" x2="{W - FRAME_INSET}" y2="{bar_y}" stroke="{FRAME}" stroke-width="{STROKE}"/>')
     # Name first and largest, the role beneath it, centered in the bar between them.
     left = PAD + 10
     parts.append(pixel(left, bar_y + 52, NAME, NAME_PX, INK, bold=True))
@@ -118,7 +118,7 @@ def main():
     cursor = f'<rect x="{left + label_width(ROLE, BODY_PX) + 12:.0f}" y="{bar_y + 94 - 18}" width="12" height="20" fill="{CYAN}" fill-opacity="0.8"/>'
     parts.append(frames([cursor, ""], 1.6, SWEEP)
                  + f'<g class="ov"><g class="rs" style="animation-delay:{SWEEP + 8:.1f}s">'
-                 f'<rect x="0" y="{ART_TOP}" width="{W}" height="2" fill="{CYAN}" fill-opacity="0.22"/></g></g>')
+                 f'<rect x="{FRAME_INSET}" y="{ART_TOP}" width="{W - 2 * FRAME_INSET}" height="2" fill="{CYAN}" fill-opacity="0.22"/></g></g>')
     parts.append("</svg>")
     write(OUT, parts)
 

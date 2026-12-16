@@ -1,10 +1,8 @@
-"""Shared palette and the terminal-window chrome every card is drawn inside."""
+"""Shared palette and the framed card every image is drawn inside (the frame itself is in decor.py)."""
 import html
 
-from lettering import label, label_width
 
 USER = "raghavsaravanan"
-PROMPT_USER = "raghav"
 # Only the ASCII portrait is set in a real font; everything else is drawn in pixels by lettering.py.
 FONT = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 
@@ -51,36 +49,45 @@ def gradient(height):
             "</linearGradient></defs>")
 
 
-def window(width, height, title, scale=1.0, css="", caption=None):
+FRAME_INSET = 12                       # the iron frame's thickness; keep art and lines inside it
+
+
+PLATE_X, PLATE_Y = 28, 24               # the name plate's corner, clear of the frame and the vines
+
+
+def window(width, height, scale=1.0, css="", caption=None, icon=None, deco=(), seed=0):
     """
-    Open an <svg> drawn as a dark terminal window. Returns a list of parts; close with '</svg>'.
-    The title bar reads "raghav@github: <title>", centered; pass `caption` instead to set plain
-    text there, beside the traffic-light dots.
+    Open an <svg> drawn as a card in the pixel world: dark background in an iron frame with
+    riveted corners. Returns a list of parts; close with '</svg>'.
+
+    `caption` puts a bronze name plate in the top-left corner, its name in the pixel face after
+    an optional `icon` (draw(x, mid_y), width); keep the top PLATE_Y + 48 units clear for it.
+    `deco` adds vines ("vine-l", "vine-r"; "vine-l-plain" has no hanging strands, to clear a
+    plate), a lantern ("lantern-r") and grass ("grass", along the bottom; `seed` varies its
+    pattern between cards of one size).
     """
-    bar = TITLEBAR_H * scale
-    dot_r = 5.5 * scale
+    from decor import card_frame, grass, lantern, plaque, vine
+
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" font-family="{FONT}">',
         f"<style>{css}{REDUCED_MOTION}</style>",
         gradient(height),
-        f'<rect width="{width}" height="{height}" rx="{RADIUS}" fill="url(#bg)"/>',
-        f'<rect x="1" y="1" width="{width - 2}" height="{height - 2}" rx="{RADIUS - 1}" '
-        f'fill="none" stroke="{FRAME}" stroke-width="{STROKE}"/>',
-        f'<line x1="0" y1="{bar}" x2="{width}" y2="{bar}" stroke="{FRAME}" stroke-width="{STROKE}"/>',
+        card_frame(width, height),
     ]
-    for i, color in enumerate(["#ff5f56", "#ffbd2e", "#27c93f"]):
-        parts.append(f'<circle cx="{(20 + i * 18) * scale}" cy="{bar / 2}" r="{dot_r}" fill="{color}"/>')
-    px = round(scale)
-    after_dots = (20 + 2 * 18 + 5.5) * scale + 16 * scale
+    if "vine-l" in deco:
+        parts.append(vine(width, "left", reach=36))
+    if "vine-l-plain" in deco:
+        parts.append(vine(width, "left", reach=30, strands=()))
+    if "vine-r" in deco:
+        parts.append(vine(width, "right", reach=30, drop=20, strands=((7, 2), (16, 4), (24, 2))))
+    if "grass" in deco:
+        parts.append(grass(width, height, seed))
+    if "lantern-r" in deco:
+        parts.append(lantern(width - 76, 4))
     if caption:
-        parts.append(label(after_dots + 6 * scale, bar / 2 + 4 * scale, caption, SOFT_INK, px=px))
-        return parts
-    caption = f"{PROMPT_USER}@github: {title}"
-    label_w = label_width(caption, px)
-    # Centered, unless a long title would crowd the traffic-light dots.
-    center = max(width / 2, after_dots + label_w / 2)
-    parts.append(label(center, bar / 2 + 4 * scale, caption, MUTED, px=px, anchor="middle"))
+        parts.append(plaque(PLATE_X, PLATE_Y, caption, h=48, icon=icon[0] if icon else None,
+                            icon_w=icon[1] if icon else 0)[0])
     return parts
 
 

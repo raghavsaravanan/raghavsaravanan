@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Render one terminal-window card per entry in data/projects.json into
-assets/projects/<repo>.svg: a small pixel icon and the project name in the pixel face (its
-letters come in one by one), a badge, the description, and the stack as tags.
+Render one framed card per entry in data/projects.json into assets/projects/<repo>.svg: an
+animated pixel-art illustration of the project (vignettes.py), its badge in a pill over its
+name in the pixel face (its letters come in one by one), the description, and the stack as tags.
 
 The entry marked "flagship" gets a full-width banner card instead (its workshop scene is in
 garage.py), and two half-width buttons beneath it: <repo>-repo.svg for the repository and
@@ -15,28 +15,31 @@ Cards are drawn at 2x and shown at half size in the README.
 import json
 import os
 
+from decor import BLUE, BLUE_OUTLINE, button_frame, pixel_pill, stepped
 from garage import GARAGE_CSS, scene
-from motion import MOTION_CSS, frames, sweep
+from vignettes import vignette
+from motion import MOTION_CSS, frames
 from lettering import BODY_LINE, BODY_PX, PIXEL_CAP, TEXT_PX, label, label_width, pixel, pixel_width, wrap
 from render_farm import U, Art
 from render_links import arrow, sprite
-from theme import (CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, RADIUS, REDUCED_MOTION, SOFT_INK, STROKE,
-                   TITLEBAR_H, VIOLET, gradient, window, write)
+from theme import (CYAN, FRAME, GOLD, GREEN, INK, MUTED, PLATE_X, PLATE_Y, RADIUS, REDUCED_MOTION, SOFT_INK,
+                   STROKE, TITLEBAR_H, VIOLET, gradient, window, write)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "projects.json")
 OUT_DIR = os.path.join(ROOT, "assets", "projects")
 
-W, H = 840, 406
+W, H = 840, 460
 SCALE = 2
 PAD = 36
-NAME_PX = 6                            # one pixel of a project name; caps are 5 pixels tall
-NAME_PX_MIN = 4
-BADGE_GAP = 40                         # clear space between the name and its badge
-ICON_PX = 3                            # icons are 10 pixels square, as tall as a name's caps
-ICON_GAP = 20
-DESC_LINES = 3
-TAG_H = 42
+NAME_PX = 5                            # one pixel of a project name; caps are 5 pixels tall
+NAME_PX_MIN = 3
+DESC_LINES = 5
+TAG_H = 34
+ART_X = 30                             # the illustration column, left of the text
+ART_SCALE = 4 / 3                      # 8 units a pixel, so it stays on whole pixels
+TEXT_X = ART_X + round(22 * U * ART_SCALE) + 26
+BADGE_TOP = 36
 
 TYPE_TIME = 0.6
 
@@ -122,11 +125,9 @@ def icon(x, cy, name, color, px=3.0):
 
 
 def pill(x, mid, text, color):
-    """A status pill whose left edge is at x."""
+    """A badge or status in a pixel pill whose left edge is at x."""
     w = badge_w(text)
-    return (f'<rect x="{x:.0f}" y="{mid - 20:.0f}" width="{w:.0f}" height="40" rx="20" fill="{color}" '
-            f'fill-opacity="0.1" stroke="{color}" stroke-opacity="0.6" stroke-width="{STROKE}"/>'
-            + label(x + w / 2, mid + 8, text, color, anchor="middle"))
+    return pixel_pill(x, mid, w, 40, color) + label(x + w / 2, mid + 7, text, color, anchor="middle")
 
 
 CSS = (
@@ -143,155 +144,66 @@ def title_case(text):
 
 
 def badge_w(text):
-    return label_width(text) + 36
+    return round((label_width(text) + 36) / 2) * 2
 
 
 def badge_pill(right, mid, text, color):
-    w = badge_w(text)
-    x = right - w
-    return (f'<rect x="{x:.0f}" y="{mid - 20:.0f}" width="{w:.0f}" height="40" rx="20" fill="{color}" '
-            f'fill-opacity="0.1" stroke="{color}" stroke-opacity="0.6" stroke-width="{STROKE}"/>'
-            + label(x + w / 2, mid + 8, text, color, anchor="middle"))
+    """A pill whose right edge is at `right`."""
+    return pill(right - badge_w(text), mid, text, color)
 
 
 def tags(x, y, names):
     out = []
     for tag in names:
-        w = label_width(tag, BODY_PX) + 32
-        out.append(f'<rect x="{x:.0f}" y="{y}" width="{w:.0f}" height="{TAG_H}" rx="10" fill="{PANEL}" '
-                   f'stroke="{FRAME}" stroke-width="{STROKE}"/>'
-                   + label(x + w / 2, y + TAG_H / 2 + 10, tag, INK, px=BODY_PX, anchor="middle"))
-        x += w + 12
+        w = label_width(tag) + 24
+        out.append(pixel_pill(x, y + TAG_H / 2, w, TAG_H, "#8b949e", face=0.06, line=0.35)
+                   + label(x + w / 2, y + TAG_H / 2 + 7, tag, SOFT_INK, anchor="middle"))
+        x += w + 10
     return "".join(out)
-
-
-# Each project's signature animation: its icon acts out what the project does, and one quiet
-# accent elsewhere on the card keeps time with it. All of it sits over the still card.
-SIG_START = 2.0                        # after the card's entrance
-SCAN = "#7ee0ff"
-WHITE = "#ffffff"
-
-
-def _swap(rows, cells, key):
-    """Rows with the given (row, col) cells set to `key`."""
-    out = [list(r) for r in rows]
-    for r, c in cells:
-        out[r][c] = key
-    return ["".join(r) for r in out]
-
-
-def _mirror(rows):
-    return [r[::-1] for r in rows]
-
-
-# Groovely's dancer: poses, and where pose tracking puts its keypoints (head, hands, feet).
-POSES = [
-    (ICONS["dancer"][1], [(0, 4), (0, 9), (4, 0), (9, 0), (9, 8)]),
-    ([".v..vv..v.", "..v.vv.v..", "...vvvv...", "...vvvv...", "...vvvv...", "...vvvv...", "...v..v...",
-      "...v..v...", "..v....v..", ".vv....vv."], [(0, 4), (0, 1), (0, 8), (9, 1), (9, 8)]),
-    (_mirror(ICONS["dancer"][1]), [(0, 5), (0, 0), (4, 9), (9, 9), (9, 1)]),
-    (["....vv....", "....vv....", "vvvvvvvvvv", "...vvvv...", "...vvvv...", "...vvvv...", "...v..v...",
-      "..v....vv.", ".v.......v", "vv........"], [(0, 4), (2, 0), (2, 9), (9, 0), (8, 9)]),
-]
-
-
-def signature(project, icon_x, icon_y, name_y, badge, desc_top):
-    """(css, svg) for a project's signature animation; badge is the pill's (x, y, w)."""
-    kind = project["icon"]
-    colors, rows = ICONS[kind]
-
-    def art(r, c=None):
-        return sprite(icon_x, icon_y, r, c or colors, ICON_PX)
-
-    if kind == "star":
-        # Lumi reads the scene: a scan line passes over the star, then it lights up to confirm;
-        # the same line sweeps down the card, the way the camera checks each step.
-        scans = [art(["#" * 10 if r == row else "." * 10 for r in range(10)], {"#": SCAN}) for row in range(10)]
-        confirm = art(rows, {"g": "#fff3c4", "w": WHITE})
-        period, scan_s = 8.0, 10 * 8.0 / 24
-        top, bottom = desc_top - 34, H - PAD + 6
-        css = sweep("ls", bottom - top, period, scan_s / period, steps=20)
-        line = (f'<g class="ov"><g class="ls" style="animation-delay:{SIG_START:.2f}s">'
-                f'<rect x="{PAD - 12}" y="{top - 14}" width="{W - 2 * PAD + 24}" height="14" fill="{SCAN}" fill-opacity="0.05"/>'
-                f'<rect x="{PAD - 12}" y="{top}" width="{W - 2 * PAD + 24}" height="2" fill="{SCAN}" fill-opacity="0.35"/></g></g>')
-        return css, frames(scans + [confirm, confirm] + [""] * 12, period, SIG_START) + line
-    if kind == "sword":
-        # GitVenture levels up: XP fills the bar under the title, then the sword flashes.
-        bar_y = TITLEBAR_H * SCALE - 2
-        fills = [f'<rect x="2" y="{bar_y}" width="{(W - 4) * k / 10:.0f}" height="4" fill="{GOLD}" fill-opacity="0.75"/>'
-                 for k in range(1, 11)]
-        level = f'<rect x="2" y="{bar_y}" width="{W - 4}" height="4" fill="#fff3c4"/>'
-        blade = [(4, 5), (3, 6), (2, 7), (1, 8), (0, 8)]
-        glints = [art(_swap(rows, [cell], "x"), {**colors, "x": WHITE}) for cell in blade]
-        return "", frames(fills + [level, level] + glints + [""] * 7, 10.0, SIG_START)
-    if kind == "branch":
-        # Issue-to-PR: a commit leaves the base, runs up its branch, and merges back into main;
-        # on the merge, the line under the title flashes green.
-        hot = {"g": GREEN, "x": WHITE}
-        path = [[(8, 1), (8, 2)], [(6, 5)], [(5, 6)], [(4, 7)], [(2, 7), (2, 8)], [(5, 2)], [(4, 2)], [(3, 2)],
-                [(1, 1), (1, 2)]]
-        steps = [art(_swap(rows, cells, "x"), hot) for cells in path]
-        merged = art(rows, {"g": "#7ee787"})
-        flash = (f'<rect x="2" y="{TITLEBAR_H * SCALE - 1}" width="{W - 4}" height="2" fill="{GREEN}"/>' + merged)
-        return "", frames(steps + [flash, merged] + [""] * 9, 9.0, SIG_START)
-    if kind == "dancer":
-        # Groovely tracks a dancer: the pose changes on the beat, keypoints marked in cyan,
-        # and the badge pulses with it.
-        cover = (f'<rect x="{icon_x - 2}" y="{icon_y - 2}" width="{ICON_PX * 10 + 4}" height="{ICON_PX * 10 + 4}" '
-                 f'fill="url(#bg)"/>')
-        poses = [cover + art(pose) + art(_swap(["." * 10] * 10, points, "k"), {"k": CYAN}) for pose, points in POSES]
-        bx, by, bw = badge
-        beat = (f'<rect x="{bx:.0f}" y="{by:.0f}" width="{bw:.0f}" height="40" rx="20" fill="none" '
-                f'stroke="{CYAN}" stroke-width="{STROKE}"/>')
-        dance = [poses[0] + beat, poses[1], poses[2] + beat, poses[3], poses[0] + beat, poses[1], poses[2] + beat, poses[3]]
-        return "", frames(dance + [""] * 8, 8.0, SIG_START)
-    return "", ""
 
 
 def title_px(projects):
     """One name size for every card: the largest at which each name clears its icon and badge."""
     def fits(project, px):
-        room = W - PAD * 2 - ICON_PX * 10 - ICON_GAP - BADGE_GAP - badge_w(title_case(project["badge"]))
+        room = W - TEXT_X - PAD
         return pixel_width(project["name"], px, bold=True) <= room
-    return next((px for px in range(NAME_PX, NAME_PX_MIN - 1, -1) if all(fits(p, px) for p in projects)),
-                NAME_PX_MIN)
+    sizes = [NAME_PX - k / 2 for k in range(int((NAME_PX - NAME_PX_MIN) * 2) + 1)]
+    return next((px for px in sizes if all(fits(p, px) for p in projects)), NAME_PX_MIN)
 
 
 def card(project, name_px):
+    """
+    A project card: its animated illustration on the left (vignettes.py); its badge in a pill
+    over its name, the description and the stack as tags on the right.
+    """
     slug = project.get("slug", project["repo"].lower())
-    parts = window(W, H, f"~/projects/{slug}", scale=SCALE, css=CSS)
-
-    name_y = TITLEBAR_H * SCALE + 72
-    cap = name_px * PIXEL_CAP
-    colors, rows = ICONS[project["icon"]]
-    icon_y = name_y - cap + (cap - ICON_PX * 10) // 2
-    parts.append(f'<g class="f" style="animation-delay:.1s">' + sprite(PAD, icon_y, rows, colors, ICON_PX) + "</g>")
-    style = next(p for p in parts if p.startswith("<style>"))
-    name_x = PAD + ICON_PX * 10 + ICON_GAP
-    per_letter = TYPE_TIME / len(project["name"])
-    parts.append(pixel(name_x, name_y, project["name"], name_px, INK, bold=True,
-                       letter=lambda i: f'class="l" style="animation-delay:{0.2 + i * per_letter:.2f}s"'))
+    parts = window(W, H, scale=SCALE, css=CSS + MOTION_CSS, deco=("grass",),
+                   seed=sum(map(ord, slug)))
+    k = ART_SCALE
+    art_y = (H - 30 * U * k) / 2 - 4
+    parts.append(f'<g class="f"><g transform="translate({ART_X} {art_y:.0f}) scale({k})">'
+                 f'{vignette(project["icon"], 0, 0)}</g></g>')
 
     color = GOLD if project.get("highlight") else CYAN
-    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME:.2f}s">'
-                 + badge_pill(W - PAD, name_y - cap / 2, title_case(project["badge"]), color) + "</g>")
+    badge_mid = BADGE_TOP + 20
+    parts.append(f'<g class="f">' + pill(TEXT_X, badge_mid, title_case(project["badge"]), color) + "</g>")
 
-    lines = wrap(project["description"], W - PAD * 2, BODY_PX)
+    name_y = badge_mid + 20 + 26 + name_px * PIXEL_CAP
+    per_letter = TYPE_TIME / len(project["name"])
+    parts.append(pixel(TEXT_X, name_y, project["name"], name_px, INK, bold=True,
+                       letter=lambda i: f'class="l" style="animation-delay:{0.2 + i * per_letter:.2f}s"'))
+
+    lines = wrap(project["description"], W - TEXT_X - PAD, BODY_PX)
     if len(lines) > DESC_LINES:
         raise SystemExit(f"{project['name']}: description runs to {len(lines)} lines; keep it to {DESC_LINES}")
-    desc_y = name_y + 64
+    desc_y = name_y + 46
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.15:.2f}s">')
     for i, line in enumerate(lines):
-        parts.append(label(PAD, desc_y + i * BODY_LINE, line, SOFT_INK, px=BODY_PX))
+        parts.append(label(TEXT_X, desc_y + i * BODY_LINE, line, SOFT_INK, px=BODY_PX))
     parts.append("</g>")
 
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.35:.2f}s">'
-                 + tags(PAD, H - PAD - TAG_H, project["tags"]) + "</g>")
-
-    bw = badge_w(title_case(project["badge"]))
-    css, motion = signature(project, PAD, icon_y, name_y, (W - PAD - bw, name_y - cap / 2 - 20, bw), desc_y)
-    parts[parts.index(style)] = style.replace("</style>", css + MOTION_CSS + "</style>")
-    parts.append(motion + "</svg>")
+                 + tags(TEXT_X, H - 40 - TAG_H, project["tags"]) + "</g></svg>")
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)
 
 
@@ -374,6 +286,23 @@ def module_motion(name, x, cy, phase, px=3.5):
     return ""
 
 
+def headline_runs(line, project):
+    """A headline line as pixel() runs, its "headline_highlight" phrase in the CARVIS blue."""
+    phrase = project.get("headline_highlight", "")
+    at = line.lower().find(phrase.lower()) if phrase else -1
+    if at < 0:
+        return line
+    end = at + len(phrase)
+    return [(part, color, True) for part, color in
+            ((line[:at], INK), (line[at:end], CARVIS_BLUE), (line[end:], INK)) if part]
+
+
+def lit_panel(lit, x, y, w, h):
+    """The faint panel behind a lit step, with a bright edge on its left."""
+    return (f'<g {lit}>' + stepped(x, y, w, h, ICON_BLUE, attrs='fill-opacity="0.07" ')
+            + f'<rect x="{x}" y="{y + 12}" width="4" height="{h - 24}" fill="{ICON_BLUE}"/></g>')
+
+
 def lines(text, width, px, most, what):
     out = wrap(text, width, px)
     if len(out) > most:
@@ -421,11 +350,12 @@ def flagship(project):
     notes = [lines(m["text"], text_w, TEXT_PX, 3, "module note") for m in modules]
     note_rows = max(len(n) for n in notes)
     height = divider_y + 192 + 32 * note_rows
-    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS + MOTION_CSS + GARAGE_CSS + LIT_CSS, caption=project["window_title"])
+    parts = window(FLAG_W, height, scale=SCALE, css=CSS + GLOW_CSS + MOTION_CSS + GARAGE_CSS + LIT_CSS,
+                   caption=project["window_title"], icon=PLATE_STAR, deco=("vine-l-plain", "grass"))
     cols, rows = (FLAG_W - SCENE_X) // U, (divider_y - bar - 1) // U
     parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, height, RADIUS, lot=12)}</g>')
     parts.append(f'<g class="f" style="animation-delay:.2s">'
-                 + badge_pill(FLAG_W - 24, bar / 2, title_case(project["badge"]), GOLD) + "</g>")
+                 + badge_pill(FLAG_W - PLATE_X, PLATE_MID, title_case(project["badge"]), GOLD) + "</g>")
 
     car_w = max(x for stroke in CAR_OUTLINE for x, _ in stroke)
     car_x = FLAG_PAD + round((name_w - car_w * U) / 2)
@@ -441,7 +371,7 @@ def flagship(project):
     for y, line in zip(acronym_y, acronym):
         parts.append(label(FLAG_PAD, y, line, MUTED))
     for y, line in zip(head_y, project["headline"]):
-        parts.append(pixel(FLAG_PAD, y, line, HEADLINE_PX, INK, bold=True))
+        parts.append(pixel(FLAG_PAD, y, headline_runs(line, project), HEADLINE_PX, INK, bold=True))
     for y, line in zip(pitch_y, pitch):
         parts.append(label(FLAG_PAD, y, line, SOFT_INK, px=BODY_PX))
     parts.append("</g>")
@@ -457,9 +387,7 @@ def flagship(project):
         y = round(first + i * pitch_step)
         lit = f'class="ov lit" style="animation-delay:{CYCLE_START + i * CYCLE / len(steps):.2f}s"'
         top, bottom = y - step_cap - 16, y + 80 + 18
-        panel = (f'x="{STEP_X - 20}" y="{top}" width="{1250 - (STEP_X - 20)}" height="{bottom - top}"')
-        parts.append(f'<g {lit}><rect {panel} rx="12" fill="{ICON_BLUE}" fill-opacity="0.07"/>'
-                     f'<rect x="{STEP_X - 20}" y="{top + 12}" width="4" height="{bottom - top - 24}" fill="{ICON_BLUE}"/></g>')
+        parts.append(lit_panel(lit, STEP_X - 20, top, 1250 - (STEP_X - 20), bottom - top))
         rows = FLAG_ICONS[step["icon"]]
         icon_top = round(y + 30 - len(rows) * 2)
         cover = f'x="{STEP_X - 4}" y="{icon_top - 4}" width="56" height="{len(rows) * 4 + 8}"'
@@ -495,15 +423,126 @@ def flagship(project):
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)
 
 
+PLATE_MID = PLATE_Y + 24               # the centerline of the Featured Project plate
+PLATE_STAR = (lambda x, mid: sprite(x, mid - 15, ICONS["star"][1], ICONS["star"][0], 3), 30)
+
+MOBILE_W = 840                         # the phone card: as wide as a project card
+MOBILE_PAD = 48
+MOBILE_SCENE_ROWS = 92
+MOBILE_TEXT_X = MOBILE_PAD + 72        # step and module text, right of their icons
+
+
+def flagship_mobile(project):
+    """
+    The flagship laid out for phones, where the README is about 310px wide and the banner's
+    small text would be a few pixels tall: the same content in one column at the project
+    cards' width, so it shows at their scale. The workshop scene is a banner across the top,
+    then the wordmark and pitch, the steps (lit in turn, as on the banner) and the modules,
+    each with its note on two full-width lines and its status on its title row.
+    """
+    slug = project.get("slug", project["repo"].lower())
+    top = PLATE_Y + 48 + 16                       # the scene banner starts under the plate
+    width = MOBILE_W - 2 * MOBILE_PAD
+    text_w = MOBILE_W - MOBILE_PAD - MOBILE_TEXT_X
+
+    scene_bottom = top + MOBILE_SCENE_ROWS * U
+    name = project["name"]
+    px = next(p for p in range(24, 4, -1) if pixel_width(name, p, bold=True) <= WORDMARK_W)
+    name_w = pixel_width(name, px, bold=True)
+    car_top = scene_bottom + 48
+    base = car_top + 10 * U + 16 + PIXEL_CAP * px
+    acronym = wrap(project["subtitle"].upper(), width)[:2]
+    acronym_y = [base + 46 + i * 32 for i in range(len(acronym))]
+    head_y = [acronym_y[-1] + 76 + i * (PIXEL_CAP * HEADLINE_PX + 22) for i in range(len(project["headline"]))]
+    pitch = lines(project["description"], width, BODY_PX, 4, "description")
+    pitch_y = [head_y[-1] + 58 + i * BODY_LINE for i in range(len(pitch))]
+
+    steps = project["pipeline"]
+    step_lines = [lines(step["text"], text_w, BODY_PX, 2, "step") for step in steps]
+    step_cap = PIXEL_CAP * STEP_PX
+    steps_top = pitch_y[-1] + 60
+    step_y, y = [], steps_top + 44 + step_cap
+    for text in step_lines:
+        step_y.append(y)
+        y += 40 * len(text) + step_cap + 64
+
+    modules = project["modules"]
+    notes = [lines(m["text"], text_w, BODY_PX, 2, "module note") for m in modules]
+    modules_top = y - step_cap - 20
+    module_y, y = [], modules_top + 44 + PIXEL_CAP * MODULE_PX
+    for note in notes:
+        module_y.append(y)
+        y += BODY_LINE * len(note) + PIXEL_CAP * MODULE_PX + 62
+    height = int(-(-(y - PIXEL_CAP * MODULE_PX + 12) // 4)) * 4      # whole frame pixels
+
+    parts = window(MOBILE_W, height, scale=SCALE, css=CSS + GLOW_CSS + MOTION_CSS + GARAGE_CSS + LIT_CSS,
+                   caption=project["window_title"], icon=PLATE_STAR, deco=("vine-l-plain", "grass"))
+    # The shop is drawn at columns 44-112; shift the grid so it stands in the middle.
+    x0 = MOBILE_W // 2 - 78 * U
+    parts.append(f'<g class="f">{scene(x0, top, (MOBILE_W - x0) // U, MOBILE_SCENE_ROWS, MOBILE_W, height, RADIUS, lot=12)}</g>')
+    parts.append(f'<g class="f" style="animation-delay:.2s">'
+                 + badge_pill(MOBILE_W - PLATE_X, PLATE_MID, title_case(project["badge"]), GOLD) + "</g>")
+
+    car_w = max(x for stroke in CAR_OUTLINE for x, _ in stroke)
+    parts.append(f'<g class="f" style="animation-delay:.1s">'
+                 + outline(MOBILE_PAD + round((name_w - car_w * U) / 2), car_top, CAR_OUTLINE, CARVIS_BLUE) + "</g>")
+    per_letter = TYPE_TIME / len(name)
+    shadow = max(2, px // 3)
+    for dx, color in [(shadow, "#34405c"), (0, INK)]:
+        parts.append(pixel(MOBILE_PAD + dx, base + dx, name, px, color, bold=True,
+                           letter=lambda i: f'class="l" style="animation-delay:{0.2 + i * per_letter:.2f}s"'))
+    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME:.2f}s">')
+    for y, line in zip(acronym_y, acronym):
+        parts.append(label(MOBILE_PAD, y, line, MUTED))
+    for y, line in zip(head_y, project["headline"]):
+        parts.append(pixel(MOBILE_PAD, y, headline_runs(line, project), HEADLINE_PX, INK, bold=True))
+    for y, line in zip(pitch_y, pitch):
+        parts.append(label(MOBILE_PAD, y, line, SOFT_INK, px=BODY_PX))
+    parts.append("</g>")
+
+    def rule(y):
+        return (f'<line x1="{MOBILE_PAD}" y1="{y}" x2="{MOBILE_W - MOBILE_PAD}" y2="{y}" '
+                f'stroke="{FRAME}" stroke-width="{STROKE}"/>')
+
+    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.15:.2f}s">' + rule(steps_top))
+    for i, (step, text, y) in enumerate(zip(steps, step_lines, step_y)):
+        lit = f'class="ov lit" style="animation-delay:{CYCLE_START + i * CYCLE / len(steps):.2f}s"'
+        top, bottom = y - step_cap - 18, y + 40 * len(text) + 22
+        parts.append(lit_panel(lit, MOBILE_PAD - 20, top, width + 40, bottom - top))
+        rows = FLAG_ICONS[step["icon"]]
+        mid = y + 30
+        icon_top = round(mid - len(rows) * 2)
+        cover = f'x="{MOBILE_PAD - 4}" y="{icon_top - 4}" width="56" height="{len(rows) * 4 + 8}"'
+        parts.append(icon(MOBILE_PAD, mid, step["icon"], ICON_BLUE, px=4)
+                     + f'<g {lit}><rect {cover} fill="url(#bg)"/><rect {cover} fill="{ICON_BLUE}" fill-opacity="0.07"/>'
+                     + lit_icon(step["icon"], MOBILE_PAD, mid) + "</g>"
+                     + pixel(MOBILE_TEXT_X, y, step["title"], STEP_PX, INK, bold=True))
+        for j, line in enumerate(text):
+            parts.append(label(MOBILE_TEXT_X, y + 40 * (j + 1), line, SOFT_INK, px=BODY_PX))
+    parts.append("</g>")
+
+    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.3:.2f}s">' + rule(modules_top))
+    for i, (module, note, y) in enumerate(zip(modules, notes, module_y)):
+        mid = y - PIXEL_CAP * MODULE_PX / 2
+        status = module["status"].lower()
+        text = title_case(status)
+        parts.append(icon(MOBILE_PAD, mid, module["icon"], ICON_BLUE, px=3.5)
+                     + module_motion(module["icon"], MOBILE_PAD, mid, phase=i * 1.15)
+                     + pixel(MOBILE_TEXT_X, y, module["name"], MODULE_PX, INK, bold=True)
+                     + pill(MOBILE_W - MOBILE_PAD - badge_w(text), mid, text, STATUS[status]))
+        for j, line in enumerate(note):
+            parts.append(label(MOBILE_TEXT_X, y + 30 + 12 + j * BODY_LINE, line, SOFT_INK, px=BODY_PX))
+    parts.append("</g></svg>")
+    write(os.path.join(OUT_DIR, f"{slug}-mobile.svg"), parts)
+
+
 def button(path, text, glyph, primary, delay):
-    """One of the two link buttons under the flagship: icon, label and arrow, centered."""
+    """One of the two link buttons under the flagship, RPG style: icon, label and arrow, centered."""
     cap = 4 * PIXEL_CAP
     text_w = pixel_width(text, 4, bold=True)
     total = 36 + 20 + text_w + 18 + 13
     x = round((BUTTON_W - total) / 2)
     bottom = (BUTTON_H + cap) // 2
-    color = CARVIS_BLUE if primary else FRAME
-    fill = (f'fill="{CARVIS_BLUE}" fill-opacity="0.14"' if primary else 'fill="url(#bg)"')
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{BUTTON_W}" height="{BUTTON_TOP + BUTTON_H}" '
         f'viewBox="0 {-BUTTON_TOP} {BUTTON_W} {BUTTON_TOP + BUTTON_H}">',
@@ -511,8 +550,7 @@ def button(path, text, glyph, primary, delay):
         f".f{{opacity:0;animation:rise .45s ease-out both}}{REDUCED_MOTION}</style>",
         gradient(BUTTON_H),
         f'<g class="f" style="animation-delay:{delay:.2f}s">',
-        f'<rect x="1" y="1" width="{BUTTON_W - 2}" height="{BUTTON_H - 2}" rx="{RADIUS - 1}" {fill} '
-        f'stroke="{color}" stroke-width="{STROKE}"/>',
+        button_frame(0, 0, BUTTON_W, BUTTON_H, BLUE if primary else BLUE_OUTLINE),
         icon(x, BUTTON_H / 2, glyph, INK),
         pixel(x + 56, bottom, text, 4, INK, bold=True),
         arrow(x + 56 + text_w + 18, (BUTTON_H - 13) / 2, INK if primary else MUTED),
@@ -529,6 +567,7 @@ def main():
         if project.get("flagship"):
             slug = project.get("slug", project["repo"].lower())
             flagship(project)
+            flagship_mobile(project)
             button(f"{slug}-repo.svg", project["buttons"]["repo"], "github", True, TYPE_TIME + 0.6)
             button(f"{slug}-site.svg", project["buttons"]["site"], "globe", False, TYPE_TIME + 0.7)
         else:

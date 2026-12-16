@@ -12,9 +12,10 @@ import datetime
 import json
 import os
 
-from lettering import label, label_width, pixel, pixel_width
+from lettering import label, pixel, pixel_width
 from motion import MOTION_CSS, sweep
-from theme import CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, SOFT_INK, STROKE, TITLEBAR_H, VIOLET, window, write
+from decor import pixel_box
+from theme import CYAN, FRAME, FRAME_INSET, GOLD, GREEN, INK, MUTED, PANEL, SOFT_INK, VIOLET, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "stats.json")
@@ -25,7 +26,7 @@ PAD, GAP = 20, 14
 SCALE = 2
 TILE_W = (W - PAD * 2 - GAP) / 2
 TILE_H = 120
-TILES_TOP = TITLEBAR_H * SCALE + PAD
+TILES_TOP = FRAME_INSET + PAD          # just under the frame
 LANG_TOP = TILES_TOP + 3 * TILE_H + 2 * GAP + GAP
 LANG_H = 150                           # the bar and a legend of up to two rows
 LEGEND_LINE = 32
@@ -84,8 +85,7 @@ def count_up(x, y, value, suffix, color, start):
 
 
 def panel(x, y, w, h, title):
-    return [f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="12" fill="{PANEL}" stroke="{FRAME}" '
-            f'stroke-width="{STROKE}"/>',
+    return [pixel_box(x, y, w, h, PANEL, FRAME),
             label(x + 22, y + 34, title, MUTED)]
 
 
@@ -108,7 +108,7 @@ def main():
         ("avg / active day", data["avg_per_active_day"], "", "contributions", INK),
     ]
 
-    parts = window(W, H, "~$ neofetch --stats", scale=SCALE, css=CSS)
+    parts = window(W, H, scale=SCALE, css=CSS, deco=("vine-r",))
 
     for i, (title, value, suffix, caption, color) in enumerate(tiles):
         x = PAD + (i % 2) * (TILE_W + GAP)

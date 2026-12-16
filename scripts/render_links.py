@@ -18,8 +18,9 @@ import json
 import os
 
 from lettering import PIXEL_CAP, pixel, pixel_width
+from decor import button_frame
 from motion import MOTION_CSS, frames
-from theme import FRAME, INK, MUTED, RADIUS, REDUCED_MOTION, STROKE, gradient, write
+from theme import INK, MUTED, REDUCED_MOTION, gradient, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "links.json")
@@ -96,8 +97,7 @@ def chip(link, delay, index=0):
         f"<style>{CSS}{MOTION_CSS}{REDUCED_MOTION}</style>",
         gradient(H),
         f'<g class="f" style="animation-delay:{delay:.2f}s">',
-        f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="{RADIUS - 1}" fill="url(#bg)" stroke="{FRAME}" '
-        f'stroke-width="{STROKE}"/>',
+        button_frame(0, 0, W, H),
         sprite(icon_x, icon_y, rows, colors, ICON_PX),
         pixel(name_x, bottom, link["label"], PX, INK, bold=True),
     ]
