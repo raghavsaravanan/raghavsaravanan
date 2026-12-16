@@ -15,7 +15,7 @@ Cards are drawn at 2x and shown at half size in the README.
 import json
 import os
 
-from garage import scene
+from garage import FRAME_CSS, frames, scene
 from lettering import BODY_LINE, BODY_PX, PIXEL_CAP, TEXT_PX, label, label_width, pixel, pixel_width, wrap
 from render_farm import U, Art
 from render_links import arrow, sprite
@@ -216,6 +216,74 @@ def outline(x0, y0, strokes, color):
     return art.svg()
 
 
+LIT_BLUE = "#a9d2ff"
+SPARK = "#e8f3ff"
+CYCLE = 8.0                            # one pass of the pipeline, each step lit for a quarter of it
+CYCLE_START = 1.4                      # after the card's own entrance
+LIT_CSS = ("@keyframes lit{0%{opacity:0}3%{opacity:1}22%{opacity:1}25%{opacity:0}100%{opacity:0}}"
+           f".lit{{opacity:0;animation:lit {CYCLE}s steps(3,end) infinite}}")
+
+
+def _only(rows, keep):
+    """Rows with just the pixels at (row, col) in `keep`."""
+    return ["".join("#" if (r, c) in keep else "." for c in range(len(row))) for r, row in enumerate(rows)]
+
+
+def _pixels(rows):
+    return {(r, c) for r, row in enumerate(rows) for c, ch in enumerate(row) if ch == "#"}
+
+
+def _art(x, cy, rows, color, px):
+    return sprite(x, round(cy - len(rows) * px / 2), rows, {"#": color}, px)
+
+
+def lit_icon(name, x, cy, px=4):
+    """A step's icon while it is lit: brighter, and moving in its own way."""
+    rows = FLAG_ICONS[name]
+    every = _pixels(rows)
+    if name == "bubble":                                   # the dots type out
+        dots = {(3, c) for c in range(12) if rows[3][c] == "#" and 0 < c < 11}
+        outline = _only(rows, every - dots)
+        groups = [sorted(dots)[:2], sorted(dots)[:4], sorted(dots), []]
+        return (_art(x, cy, outline, LIT_BLUE, px)
+                + frames([_art(x, cy, _only(rows, set(g)), LIT_BLUE, px) if g else "" for g in groups], 1.6))
+    if name == "database":                                 # a read sweeps down the records
+        bands = [range(0, 4), range(4, 7), range(7, 11)]
+        return (_art(x, cy, rows, LIT_BLUE, px)
+                + frames([_art(x, cy, _only(rows, {p for p in every if p[0] in b}), SPARK, px) for b in bands]
+                         + [""], 1.2))
+    if name == "shield":                                   # the check is drawn in green
+        stroke = [(4, 2), (5, 3), (6, 4), (5, 5), (4, 6), (3, 7), (2, 8)]
+        outline = _only(rows, every - set(stroke))
+        return (_art(x, cy, outline, LIT_BLUE, px)
+                + frames([_art(x, cy, _only(rows, set(stroke[:n])), GREEN, px) for n in (2, 4, 7, 7)], 1.6))
+    if name == "wave":                                     # the bars speak
+        takes = [[3, 0, 7, 0, 11, 0, 5, 0, 9, 0, 5, 0], [5, 0, 11, 0, 7, 0, 9, 0, 5, 0, 3, 0],
+                 [7, 0, 5, 0, 9, 0, 11, 0, 3, 0, 7, 0]]
+        return frames([_art(x, cy, _wave(t), LIT_BLUE, px) for t in takes], 0.75)
+    return _art(x, cy, rows, LIT_BLUE, px)
+
+
+def module_motion(name, x, cy, phase, px=3.5):
+    """A slow, mostly idle animation over a module's icon."""
+    rows = FLAG_ICONS[name]
+    if name == "brain":                                    # a spark runs down the middle fold
+        layers = [_art(x, cy, _only(rows, {(r, 5), (r, 6)}), SPARK, px) for r in range(1, 8)]
+        return frames(layers + [""] * 9, 4.8, phase)
+    if name == "mic":                                      # a level meter in the capsule
+        def level(n):
+            return _art(x, cy, _only(rows, {(r, c) for r in range(5 - n, 5) for c in range(4, 8)}), "#3d78c2", px) if n else ""
+        return frames([level(n) for n in (1, 2, 3, 4, 3, 2, 1, 0, 0, 0)], 3.0, phase)
+    if name == "glasses":                                  # a glint crosses the lenses
+        spots = [(1, 1), (2, 2), (3, 3), (1, 8), (2, 9), (3, 10)]
+        return frames([_art(x, cy, _only(rows, {p}), SPARK, px) for p in spots] + [""] * 8, 5.6, phase)
+    if name == "grid":                                     # the shop's panels come on in turn
+        cells = [(1, 1), (1, 8), (8, 8), (8, 1)]
+        return frames([_art(x, cy, _only(rows, {(r + i, c + j) for i in range(3) for j in range(3)}), "#2f5f99", px)
+                       for r, c in cells] + [""] * 4, 6.4, phase)
+    return ""
+
+
 def lines(text, width, px, most, what):
     out = wrap(text, width, px)
     if len(out) > most:
@@ -263,7 +331,7 @@ def flagship(project):
     notes = [lines(m["text"], text_w, TEXT_PX, 3, "module note") for m in modules]
     note_rows = max(len(n) for n in notes)
     height = divider_y + 192 + 32 * note_rows
-    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS, caption=project["window_title"])
+    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS + FRAME_CSS + LIT_CSS, caption=project["window_title"])
     cols, rows = (FLAG_W - SCENE_X) // U, (divider_y - bar - 1) // U
     parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, height, RADIUS, lot=12)}</g>')
     parts.append(f'<g class="f" style="animation-delay:.2s">'
@@ -292,9 +360,22 @@ def flagship(project):
                  f'<line x1="{DIVIDER_X}" y1="{car_top}" x2="{DIVIDER_X}" y2="{band_bottom + 8}" '
                  f'stroke="{FRAME}" stroke-width="{STROKE}"/>')
     step_cap = PIXEL_CAP * STEP_PX
+    # Each step is lit in turn: a faint panel and an edge behind it, its icon brightened and
+    # moving. The lit layers sit over the still card, so nothing shifts, and reduced motion
+    # hides them.
     for i, (step, text) in enumerate(zip(steps, step_lines)):
         y = round(first + i * pitch_step)
+        lit = f'class="ov lit" style="animation-delay:{CYCLE_START + i * CYCLE / len(steps):.2f}s"'
+        top, bottom = y - step_cap - 16, y + 80 + 18
+        panel = (f'x="{STEP_X - 20}" y="{top}" width="{1250 - (STEP_X - 20)}" height="{bottom - top}"')
+        parts.append(f'<g {lit}><rect {panel} rx="12" fill="{ICON_BLUE}" fill-opacity="0.07"/>'
+                     f'<rect x="{STEP_X - 20}" y="{top + 12}" width="4" height="{bottom - top - 24}" fill="{ICON_BLUE}"/></g>')
+        rows = FLAG_ICONS[step["icon"]]
+        icon_top = round(y + 30 - len(rows) * 2)
+        cover = f'x="{STEP_X - 4}" y="{icon_top - 4}" width="56" height="{len(rows) * 4 + 8}"'
         parts.append(icon(STEP_X, y + 30, step["icon"], ICON_BLUE, px=4)
+                     + f'<g {lit}><rect {cover} fill="url(#bg)"/><rect {cover} fill="{ICON_BLUE}" fill-opacity="0.07"/>'
+                     + lit_icon(step["icon"], STEP_X, y + 30) + "</g>"
                      + pixel(STEP_TEXT_X, y, step["title"], STEP_PX, INK, bold=True))
         for j, line in enumerate(text):
             parts.append(label(STEP_TEXT_X, y + 40 * (j + 1), line, SOFT_INK, px=BODY_PX))
@@ -314,6 +395,7 @@ def flagship(project):
                          f'stroke-width="{STROKE}"/>')
         title_y = module_mid + PIXEL_CAP * MODULE_PX / 2
         parts.append(icon(mx, module_mid, module["icon"], ICON_BLUE, px=3.5)
+                     + module_motion(module["icon"], mx, module_mid, phase=i * 1.15)
                      + pixel(mx + 56, title_y, module["name"], MODULE_PX, INK, bold=True))
         for j, line in enumerate(note):
             parts.append(label(mx + 56, title_y + 40 + j * 32, line, SOFT_INK))

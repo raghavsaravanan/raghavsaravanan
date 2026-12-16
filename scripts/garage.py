@@ -8,8 +8,9 @@ storage cabinet, the other with a car raised on a two-post lift. Pines and a haz
 behind it.
 
 Painted on the farm's grid (render_farm.Art), one path per color, at one pixel scale
-throughout. The sign's halo breathes slowly; everything else is still. The scene fades into
-the card from the left, so the text beside it stays clear.
+throughout. The sign's halo breathes slowly, the lot's reflections ripple, a few stars glint
+and one strip light stutters now and then; reduced motion leaves the still scene. The scene
+fades into the card from the left, so the text beside it stays clear.
 """
 import math
 
@@ -48,6 +49,32 @@ CAR_COLORS = {"R": "#b83a35", "h": "#d9544a", "d": "#7e2421", "w": "#3b5f86", "g
               "L": "#ffe2a0", "T": "#ff6b5b", "k": "#111317", "u": "#9aa3b5"}
 
 STARS = [(52, 4), (66, 13), (79, 3), (88, 17), (97, 6), (108, 11), (116, 3), (72, 24), (101, 26), (58, 20)]
+
+
+def frames(layers, period, phase=0.0):
+    """
+    Flip-book animation: each layer is an SVG string (or "" for a pause) shown for an equal
+    slice of `period` seconds, one at a time, looping. Hard cuts, no tweening, like sprite frames.
+    Wrapped in .ov so reduced motion hides it and only the still art beneath remains.
+    """
+    n = len(layers)
+    out = []
+    for k, layer in enumerate(layers):
+        if layer:
+            delay = (phase + k * period / n) % period - period          # negative: already running
+            out.append(f'<g class="fx" style="animation:f{n} {period}s steps(1,end) {delay:.2f}s infinite">'
+                       f"{layer}</g>")
+    return f'<g class="ov">{"".join(out)}</g>'
+
+
+# Keyframes for frames(): fN shows its layer for the first Nth of the period.
+FRAME_CSS = (".fx{opacity:0}"
+             + "".join(f"@keyframes f{n}{{0%{{opacity:1}}{100 / n:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
+                       for n in range(2, 17))
+             + "@keyframes flick{0%,88%{opacity:0}88.5%{opacity:1}89.5%{opacity:0}91%{opacity:1}92%,100%{opacity:0}}"
+             + ".fk{opacity:0;animation:flick 11s steps(1,end) 3s infinite}"
+             + "@media (prefers-reduced-motion: reduce){.ov{display:none!important}}")
+TWINKLE = [(66, 13, 5.2, 0.4), (88, 17, 7.4, 2.9), (116, 3, 6.1, 4.6), (52, 4, 8.3, 1.7)]   # x, y, period, phase
 
 
 def _shade(base, toward, amount):
@@ -191,7 +218,9 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
 
     # The lot: wet asphalt. Each bay is mirrored in broken horizontal streaks that fade with
     # distance; the sign leaves a faint blue sheen.
+    # A second set of streaks, the ripples shifted, alternates with the first so the water moves.
     art.rect(0, ground + 1, cols, 1, APRON)
+    ripple = Art(x0, y0)
     for y in range(ground + 2, rows):
         depth = (y - ground - 2) / max(rows - ground - 3, 1)
         base = blend([(0, LOT_TOP), (1, LOT_BOTTOM)], depth)
@@ -199,12 +228,27 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
         for bx, bw in bays:
             strength = 0.4 * (1 - depth) ** 1.6 * (0.55 if y % 2 else 1)
             for x in range(bx + 1, bx + bw - 1):
-                if ((x // 3) * 5 + y * 7) % 6 == 0:
-                    continue                                                  # ripples break the streaks
-                art.px[x, y] = _shade(base, REFLECT, strength)
+                for layer, shift in ((art, 0), (ripple, 3)):
+                    gap = ((x // 3) * 5 + y * 7 + shift) % 6 == 0          # ripples break the streaks
+                    layer.px[x, y] = base if gap else _shade(base, REFLECT, strength)
         for x in range(sx, sx + sw):
             if (x + y) % 2 == 0 and depth < 0.5:
-                art.px[x, y] = _shade(art.px[x, y], SPILL_BLUE, 0.12 * (1 - depth / 0.5))
+                for layer in (art, ripple):
+                    if (x, y) in layer.px or layer is art:
+                        layer.px[x, y] = _shade(layer.px[x, y], SPILL_BLUE, 0.12 * (1 - depth / 0.5))
+
+    # The left bay's strip light stutters now and then; a few stars glint.
+    lbx, lbw = bays[0]
+    flicker = Art(x0, y0)
+    flicker.rect(lbx + 3, bay_top + 4, lbw - 6, 1, "#a8916a")
+    glints = []
+    for x, y, period, phase in TWINKLE:
+        cross, dot = Art(x0, y0), Art(x0, y0)
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            cross.px[x + dx, y + dy] = "#5d6c8f"
+        cross.px[x, y] = "#ffffff"
+        dot.px[x, y] = "#dfe6f5"
+        glints.append(frames([dot.svg(), cross.svg(), dot.svg()] + [""] * 9, period, phase))
 
     # The halo around the sign, a separate layer so it can breathe.
     halo = Art(x0, y0)
@@ -232,5 +276,6 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
         f'<clipPath id="c"><rect x="2" y="2" width="{card_w - 4}" height="{card_h - 4}" rx="{radius - 2}"/></clipPath>'
         "</defs>"
         f'<g clip-path="url(#c)"><g mask="url(#m)" shape-rendering="crispEdges">{art.svg()}'
+        f'{"".join(glints)}{frames([ripple.svg(), ""], 3.2)}<g class="ov"><g class="fk">{flicker.svg()}</g></g>'
         f'<g class="gl">{halo.svg()}</g>{lettering}</g></g>'
     )
