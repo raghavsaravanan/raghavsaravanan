@@ -5,8 +5,12 @@ the same grid as the farm's pixel art, from the bitmaps in data/pixelfont.json.
 pixel(): Silkscreen, upper case. For names, buttons and big numbers.
 label(): Departure Mono, a terminal face. For everything else.
 
-Sizes are given as `px`, the side of one font pixel in SVG units. The cards are
-drawn at 2x, so label()'s default of 2 shows Departure Mono at its native 11px.
+Sizes are given as `px`, the side of one font pixel in SVG units, in steps of half a unit.
+The cards are drawn at 2x and shown at about half size, so the type scale is:
+
+  display    pixel(), Silkscreen Bold: names, titles, big numbers
+  BODY_PX    label() at 2.5: descriptions, the statement, features, tags, about 13.5px on screen
+  META_PX    label() at 2, Departure Mono's native 11px: commands, dates, captions, chart labels
 """
 import functools
 import json
@@ -14,7 +18,9 @@ import os
 
 FACES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "pixelfont.json")))
 PIXEL_CAP = 5                          # Silkscreen cap height, in pixels
-TEXT_PX = 2
+TEXT_PX = META_PX = 2
+BODY_PX = 2.5
+BODY_LINE = 42                         # line pitch for BODY_PX paragraphs
 
 
 @functools.lru_cache(maxsize=None)
@@ -48,13 +54,19 @@ def _ink(face, runs):
     return first or 0, last if last is not None else -1
 
 
+def snap(px):
+    """Font pixels come in half-unit steps; whole ones stay integers, keeping the paths short."""
+    px = round(px * 2) / 2
+    return int(px) if px.is_integer() else px
+
+
 def _set(face, x, baseline, runs, px, anchor, attrs, letter=None):
     """
     Draw `runs` of (text, color, bold) on one line. Ink starts exactly at `x` (or centers
     or ends on it), snapped to whole units so every pixel lands on the grid. `letter(i)`
     may return extra attributes for each letter, e.g. a class to bring them in one by one.
     """
-    px = round(px)
+    px = snap(px)
     first, last = _ink(face, runs)
     x = round(x - {"start": 0, "middle": .5, "end": 1}[anchor] * (last - first + 1) * px - first * px)
     top = round(baseline) - FACES[face]["top"] * px
@@ -91,7 +103,7 @@ def _runs(text, color, bold):
 def pixel_width(text, px, bold=False):
     """Inked width of display text set with pixels `px` units square."""
     first, last = _ink("display", _runs(text, None, bold))
-    return (last - first + 1) * round(px)
+    return (last - first + 1) * snap(px)
 
 
 def pixel(x, baseline, text, px, color, bold=False, anchor="start", attrs="", letter=None):
@@ -102,7 +114,7 @@ def pixel(x, baseline, text, px, color, bold=False, anchor="start", attrs="", le
 def label_width(text, px=TEXT_PX, bold=False):
     """Inked width of `text` (a string, or (string, color, bold) runs) in Departure Mono."""
     first, last = _ink("mono", _runs(text, None, bold))
-    return (last - first + 1) * round(px)
+    return (last - first + 1) * snap(px)
 
 
 def label(x, baseline, text, color, px=TEXT_PX, bold=False, anchor="start", attrs=""):

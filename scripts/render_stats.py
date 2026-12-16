@@ -13,7 +13,7 @@ import json
 import os
 
 from lettering import label, label_width, pixel, pixel_width
-from theme import CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, TITLEBAR_H, VIOLET, window, write
+from theme import CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, SOFT_INK, STROKE, TITLEBAR_H, VIOLET, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "stats.json")
@@ -23,11 +23,12 @@ W, H = 840, 880
 PAD, GAP = 20, 14
 SCALE = 2
 TILE_W = (W - PAD * 2 - GAP) / 2
-TILE_H = 128
+TILE_H = 120
 TILES_TOP = TITLEBAR_H * SCALE + PAD
 LANG_TOP = TILES_TOP + 3 * TILE_H + 2 * GAP + GAP
-LANG_H = 132                           # with one row of legend; each extra row adds LEGEND_LINE
-LEGEND_LINE = 30
+LANG_H = 150                           # the bar and a legend of up to two rows
+LEGEND_LINE = 32
+LEGEND_COLS = 3
 
 # GitHub's linguist colors, except Python and PLpgSQL, whose official blues are
 # indistinguishable from TypeScript's in a thin bar.
@@ -82,8 +83,9 @@ def count_up(x, y, value, suffix, color, start):
 
 
 def panel(x, y, w, h, title):
-    return [f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="10" fill="{PANEL}" stroke="{FRAME}"/>',
-            label(x + 22, y + 36, title, MUTED)]
+    return [f'<rect x="{x:.1f}" y="{y}" width="{w:.1f}" height="{h}" rx="12" fill="{PANEL}" stroke="{FRAME}" '
+            f'stroke-width="{STROKE}"/>',
+            label(x + 22, y + 34, title, MUTED)]
 
 
 def main():
@@ -113,24 +115,19 @@ def main():
         start = i * STAGGER
         parts.append(f'<g class="t" style="animation-delay:{start:.2f}s">')
         parts += panel(x, y, TILE_W, TILE_H, title)
-        parts += count_up(round(x + 22, 1), y + 84, value, suffix, color, start + SLIDE * 0.6)
-        parts.append(label(x + 22, y + 112, caption, MUTED))
+        parts += count_up(round(x + 22, 1), y + 76, value, suffix, color, start + SLIDE * 0.6)
+        parts.append(label(x + 22, y + 102, caption, MUTED))
         parts.append("</g>")
 
     lang_start = len(tiles) * STAGGER + 0.3
     parts.append(f'<g class="t" style="animation-delay:{lang_start:.2f}s">')
-    bar_x, bar_y, bar_w = PAD + 22, LANG_TOP + 56, W - PAD * 2 - 44
+    bar_x, bar_y, bar_w = PAD + 22, LANG_TOP + 52, W - PAD * 2 - 44
     langs = repos["languages"]
-    # The legend wraps onto as many rows as it needs; the chart below gives up the room.
-    legend, legend_x, row = [], bar_x, 0
-    for lang in langs:
-        share = f"{lang['name']} {lang['share']:.0%}"
-        width = 18 + label_width(share)
-        if legend_x > bar_x and legend_x + width > bar_x + bar_w:
-            legend_x, row = bar_x, row + 1
-        legend.append((legend_x, row, share))
-        legend_x += width + 22
-    lang_h = LANG_H + row * LEGEND_LINE
+    # The legend is a grid, so its entries line up in columns whatever the names are.
+    col_w = bar_w / LEGEND_COLS
+    legend = [(bar_x + (i % LEGEND_COLS) * col_w, i // LEGEND_COLS, f"{lang['name']} {lang['share']:.0%}")
+              for i, lang in enumerate(langs)]
+    lang_h = LANG_H + max(0, legend[-1][1] - 1) * LEGEND_LINE if legend else LANG_H
     chart_top = LANG_TOP + lang_h + GAP
     chart_h = H - PAD - chart_top
 
@@ -143,9 +140,10 @@ def main():
         parts.append(f'<rect class="w" x="{cursor:.0f}" y="{bar_y}" width="{max(seg - 4, 2):.0f}" height="16" '
                      f'fill="{color}" style="animation-delay:{lang_start + 0.3 + i * 0.12:.2f}s"/>')
         cursor += seg
-        y = LANG_TOP + 109 + row * LEGEND_LINE
-        parts.append(f'<rect x="{legend_x}" y="{y - 14}" width="12" height="12" fill="{color}"/>')
-        parts.append(label(legend_x + 18, y, share, INK))
+        y = LANG_TOP + 106 + row * LEGEND_LINE
+        parts.append(f'<rect x="{legend_x:.0f}" y="{y - 14}" width="12" height="12" fill="{color}"/>')
+        name, pct = share.rsplit(" ", 1)
+        parts.append(label(legend_x + 22, y, [(name + " ", SOFT_INK, False), (pct, MUTED, False)], SOFT_INK))
     parts.append("</g>")
 
     chart_start = lang_start + 0.5
@@ -153,7 +151,7 @@ def main():
     parts += panel(PAD, chart_top, W - PAD * 2, chart_h, "contributions per month")
     parts.append("</g>")
     monthly = data["monthly"]
-    plot_top, plot_bottom = chart_top + 66, chart_top + chart_h - 40
+    plot_top, plot_bottom = chart_top + 84, chart_top + chart_h - 42
     plot_left, plot_right = PAD + 22, W - PAD - 22
     slot = (plot_right - plot_left) / len(monthly)
     bar = slot * 0.6
@@ -168,7 +166,8 @@ def main():
         initial = datetime.date.fromisoformat(month["month"] + "-01").strftime("%b")[0]
         parts.append(label(x + bar / 2, plot_bottom + 27, initial, MUTED, anchor="middle"))
         if month["total"]:
-            parts.append(label(x + bar / 2, plot_bottom - h - 9, str(month["total"]), INK, bold=True, anchor="middle",
+            parts.append(label(x + bar / 2, plot_bottom - h - 10, str(month["total"]),
+                               INK if month["total"] == peak else SOFT_INK, anchor="middle",
                                attrs=f'class="t" style="animation-delay:{delay + 0.5:.2f}s"'))
     parts.append("</svg>")
     write(OUT, parts)

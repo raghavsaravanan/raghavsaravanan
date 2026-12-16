@@ -20,7 +20,7 @@ import math
 import os
 
 from lettering import label
-from theme import GOLD, INK, MUTED, TITLEBAR_H, window, write
+from theme import GOLD, INK, MUTED, STROKE, TITLEBAR_H, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "data", "stats.json")
@@ -93,10 +93,11 @@ CSS = (
 
 
 class Art:
-    """A sparse grid of colored art pixels."""
+    """A sparse grid of colored art pixels, whose (0, 0) sits at SVG point (x0, y0)."""
 
-    def __init__(self):
+    def __init__(self, x0=0, y0=TOP):
         self.px = {}
+        self.x0, self.y0 = x0, y0
 
     def rect(self, x, y, w, h, color):
         for j in range(y, y + h):
@@ -126,7 +127,7 @@ class Art:
                 runs.append([x, y, 1])
         return "".join(
             f'<path fill="{color}" d="' + "".join(
-                f"M{x * U} {TOP + y * U}h{n * U}v{U}h{-n * U}z" for x, y, n in runs) + '"/>'
+                f"M{self.x0 + x * U} {self.y0 + y * U}h{n * U}v{U}h{-n * U}z" for x, y, n in runs) + '"/>'
             for color, runs in paths.items())
 
 
@@ -177,13 +178,14 @@ def clouds():
     return css, "".join(out)
 
 
-def pine(art, x, height, base=STAND - 2):
-    """A stepped pine whose sunlit side faces right."""
+def pine(art, x, height, base=STAND - 2, colors=("#2f7d4c", "#1f5c3c", "#5a4034")):
+    """A stepped pine whose sunlit side faces right. colors: (lit side, shaded side, trunk)."""
+    lit, shade, trunk = colors
     for i in range(height):
         half = i % 4 // 2 + i // 4 + (i > 0)
         for dx in range(-half, half + 1):
-            art.px[x + dx, base - height - 1 + i] = "#2f7d4c" if dx > 0 else "#1f5c3c"
-    art.rect(x, base - 1, 1, 2, "#5a4034")
+            art.px[x + dx, base - height - 1 + i] = lit if dx > 0 else shade
+    art.rect(x, base - 1, 1, 2, trunk)
 
 
 def barn(art, x, base=STAND - 1):
@@ -448,7 +450,7 @@ def main():
     cloud_css, cloud_svg = clouds()
     tractor_css, tractor_svg = tractor()
     parts = window(W, H, "~$ ./farm.sh", scale=SCALE, css=CSS + cloud_css + tractor_css)
-    parts.append(f'<clipPath id="scene"><rect x="1" y="{TOP + 1}" width="{W - 2}" height="{ROWS * U}"/></clipPath>')
+    parts.append(f'<clipPath id="scene"><rect x="{STROKE}" y="{TOP + 1}" width="{W - 2 * STROKE}" height="{ROWS * U}"/></clipPath>')
     parts.append('<g clip-path="url(#scene)" shape-rendering="crispEdges">')
     parts += [sky(), stars(), cloud_svg, land(), wheel(248, STAND - 20), hens(), tractor_svg, "</g>"]
     parts.append(crop_defs())
