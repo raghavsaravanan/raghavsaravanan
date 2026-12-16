@@ -38,13 +38,13 @@
       {
         "icon": "brain",
         "name": "CARVIS Brain",
-        "text": "Knowledge, reasoning and verification.",
+        "text": "Connected knowledge and deterministic verification.",
         "status": "In development"
       },
       {
         "icon": "mic",
         "name": "CARVIS Voice",
-        "text": "Conversational help in the service bay.",
+        "text": "Conversational intelligence in the service bay.",
         "status": "In development"
       },
       {

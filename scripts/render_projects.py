@@ -256,7 +256,13 @@ def flagship(project):
 
     divider_y = band_bottom + 44
     module_mid = divider_y + 70                      # the module titles' centerline
-    height = divider_y + 256
+    # Module notes run to three lines at most; every pill sits under the longest note.
+    modules = project["modules"]
+    col_w = (FLAG_W - 2 * FLAG_PAD) / len(modules)
+    text_w = col_w - 24 - 56 - 20                   # clear of the separators on both sides
+    notes = [lines(m["text"], text_w, TEXT_PX, 3, "module note") for m in modules]
+    note_rows = max(len(n) for n in notes)
+    height = divider_y + 192 + 32 * note_rows
     parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS, caption=project["window_title"])
     cols, rows = (FLAG_W - SCENE_X) // U, (divider_y - bar - 1) // U
     parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, height, RADIUS, lot=12)}</g>')
@@ -297,13 +303,10 @@ def flagship(project):
         raise SystemExit("CARVIS steps are crowded; shorten the pitch or the steps")
 
     # Modules along the bottom, each with its icon, a two-line note and its status.
-    modules = project["modules"]
-    col_w = (FLAG_W - 2 * FLAG_PAD) / len(modules)
-    text_w = col_w - 24 - 56 - 20                   # clear of the separators on both sides
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.3:.2f}s">'
                  f'<line x1="{FLAG_PAD}" y1="{divider_y}" x2="{FLAG_W - FLAG_PAD}" y2="{divider_y}" '
                  f'stroke="{FRAME}" stroke-width="{STROKE}"/>')
-    for i, module in enumerate(modules):
+    for i, (module, note) in enumerate(zip(modules, notes)):
         mx = round(FLAG_PAD + i * col_w) + (0 if i == 0 else 24)
         if i:
             parts.append(f'<line x1="{round(FLAG_PAD + i * col_w)}" y1="{divider_y + 36}" '
@@ -312,10 +315,10 @@ def flagship(project):
         title_y = module_mid + PIXEL_CAP * MODULE_PX / 2
         parts.append(icon(mx, module_mid, module["icon"], ICON_BLUE, px=3.5)
                      + pixel(mx + 56, title_y, module["name"], MODULE_PX, INK, bold=True))
-        for j, line in enumerate(lines(module["text"], text_w, TEXT_PX, 2, "module note")):
+        for j, line in enumerate(note):
             parts.append(label(mx + 56, title_y + 40 + j * 32, line, SOFT_INK))
         status = module["status"].lower()
-        parts.append(pill(mx + 56, title_y + 108, title_case(status), STATUS[status]))
+        parts.append(pill(mx + 56, title_y + 44 + 32 * note_rows, title_case(status), STATUS[status]))
     parts.append("</g></svg>")
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)
 
