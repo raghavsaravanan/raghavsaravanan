@@ -7,17 +7,63 @@
     "site": "https://carvis.pages.dev/",
     "window_title": "Featured Project",
     "subtitle": "Conversational Automotive Repair & Visual Intelligence System",
-    "description": "Voice-first automotive intelligence for professional technicians. Designed to deliver source-grounded repair answers, verified specifications, and clear refusals when evidence is insufficient.",
-    "features_title": "design principles",
-    "features": [
-      "Confirmed vehicle context",
-      "Reviewed repair procedures",
-      "Deterministic verification",
-      "Verified specs & service limits",
-      "Source provenance",
-      "For professional technicians"
+    "headline": [
+      "The Intelligence Layer",
+      "for Automotive Repair"
     ],
-    "button": "View Project"
+    "description": "Voice-first, vehicle-aware intelligence designed around reviewed evidence and deterministic verification.",
+    "pipeline": [
+      {
+        "icon": "bubble",
+        "title": "Understand",
+        "text": "Interpret natural technical questions"
+      },
+      {
+        "icon": "database",
+        "title": "Retrieve",
+        "text": "Find vehicle-specific, reviewed evidence"
+      },
+      {
+        "icon": "shield",
+        "title": "Verify",
+        "text": "Check applicability, validity and conflicts"
+      },
+      {
+        "icon": "wave",
+        "title": "Respond",
+        "text": "Deliver a verified answer, clarify or refuse"
+      }
+    ],
+    "modules": [
+      {
+        "icon": "brain",
+        "name": "CARVIS Brain",
+        "text": "Knowledge, reasoning and verification.",
+        "status": "In development"
+      },
+      {
+        "icon": "mic",
+        "name": "CARVIS Voice",
+        "text": "Conversational help in the service bay.",
+        "status": "In development"
+      },
+      {
+        "icon": "glasses",
+        "name": "CARVIS Vision",
+        "text": "Wearable intelligence for hands-on work.",
+        "status": "Future vision"
+      },
+      {
+        "icon": "grid",
+        "name": "CARVIS Hub",
+        "text": "A connected workspace for the entire shop.",
+        "status": "Future vision"
+      }
+    ],
+    "buttons": {
+      "repo": "View Project",
+      "site": "Open Website"
+    }
   },
   {
     "name": "Lumi",

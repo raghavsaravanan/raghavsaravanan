@@ -44,17 +44,6 @@ CAR = [
     "..kkukk......kkukk..",
     "...kkk........kkk...",
 ]
-PARKED = [
-    "....eeeeeee.....",
-    "...cwwcwwwwc....",
-    ".ecccccccccccce.",
-    "cccccccccccccccr",
-    "ccccccccccccccc.",
-    ".ckkcccccccckkc.",
-    "..kk........kk..",
-]
-PARKED_COLORS = {"e": "#3c4c6e", "c": "#1c2436", "w": "#2c3c5c", "k": "#0a0d14", "r": "#7a2a2a"}
-
 CAR_COLORS = {"R": "#b83a35", "h": "#d9544a", "d": "#7e2421", "w": "#3b5f86", "g": "#8fb4d8",
               "L": "#ffe2a0", "T": "#ff6b5b", "k": "#111317", "u": "#9aa3b5"}
 
@@ -65,15 +54,20 @@ def _shade(base, toward, amount):
     return blend([(0, base), (1, toward)], max(0.0, min(1.0, amount)))
 
 
-def scene(x0, y0, cols, rows, card_w, card_h, radius):
-    """SVG for the scene, its grid's top-left at (x0, y0), clipped to the card's rounded corners."""
-    ground = rows - 17                         # row the shop stands on; the lot is below it
+def scene(x0, y0, cols, rows, card_w, card_h, radius, lot=17):
+    """
+    SVG for the scene, its grid's top-left at (x0, y0), clipped to the card's rounded corners.
+    The shop stands `lot` rows above the bottom; it keeps its size and sits on that ground line,
+    so a shorter scene only trims sky (and the pines shrink with it).
+    """
+    ground = rows - lot                        # row the shop stands on; the lot is below it
+    d = ground - 100                           # the shop was drawn standing on row 100
     art = Art(x0, y0)
-    left, right, top = 44, 112, 36             # front facade columns and parapet row
-    sx, sy, sw, sh = 56, 40, 44, 12            # the sign
+    left, right, top = 44, 112, 36 + d         # front facade columns and parapet row
+    sx, sy, sw, sh = 56, 40 + d, 44, 12        # the sign
     sign_cx, sign_cy = sx + sw / 2, sy + sh / 2
     bays = [(47, 29), (80, 29)]
-    bay_top = 61
+    bay_top = 61 + d
 
     # Sky, stars and a thin moon.
     for y in range(0, ground, 2):
@@ -93,7 +87,7 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius):
         y = ridge(x, ground - 3, [(1.5, 5, .7), (.8, 2.3, 1.9)])
         art.rect(x, y, 1, ground - y, TREELINE)
     for x, height in [(40, 48), (106, 78), (114, 86), (121, 70)]:
-        pine(art, x, height, base=ground + 1, colors=PINE)
+        pine(art, x, round(height * ground / 100), base=ground + 1, colors=PINE)
 
     def wall_light(x, y, color):
         """Blue from the sign and amber from the bays, falling off with distance."""
@@ -194,8 +188,6 @@ def scene(x0, y0, cols, rows, card_w, card_h, radius):
     art.px[right - 4, ground - 4] = "#e0703a"
     art.rect(right - 5, ground - 2, 3, 1, "#f2e8dc")
 
-    # A car parked on the lot to the left, dark, its roof catching the light.
-    art.sprite(26, ground - 7, PARKED, PARKED_COLORS)
 
     # The lot: wet asphalt. Each bay is mirrored in broken horizontal streaks that fade with
     # distance; the sign leaves a faint blue sheen.

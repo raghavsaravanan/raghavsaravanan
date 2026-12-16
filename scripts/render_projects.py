@@ -5,7 +5,8 @@ assets/projects/<repo>.svg: a small pixel icon and the project name in the pixel
 letters come in one by one), a badge, the description, and the stack as tags.
 
 The entry marked "flagship" gets a full-width banner card instead (its workshop scene is in
-garage.py), and a slim strip beneath it linking to its site (<repo>-site.svg).
+garage.py), and two half-width buttons beneath it: <repo>-repo.svg for the repository and
+<repo>-site.svg for its site.
 
 Cards are drawn at 2x and shown at half size in the README.
 
@@ -15,7 +16,7 @@ import json
 import os
 
 from garage import scene
-from lettering import BODY_LINE, BODY_PX, PIXEL_CAP, label, label_width, pixel, pixel_width, wrap
+from lettering import BODY_LINE, BODY_PX, PIXEL_CAP, TEXT_PX, label, label_width, pixel, pixel_width, wrap
 from render_farm import U, Art
 from render_links import arrow, sprite
 from theme import (CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, RADIUS, REDUCED_MOTION, SOFT_INK, STROKE,
@@ -55,24 +56,77 @@ ICONS = {
 }
 
 # The flagship spans the whole row: two cards and the gutter between them, at the same scale, so
-# its type matches theirs. Its right side is the workshop scene, from SCENE_X to the edge.
-FLAG_W, FLAG_H = 1708, 772
+# its type matches theirs. Top band: the wordmark, headline and pitch on the left, the four steps
+# of a request across a divider, the workshop scene from SCENE_X to the edge. Bottom band: the
+# product's modules. Its two links sit beneath it as their own half-width buttons, because an
+# image in a README can carry only one link.
+FLAG_W = 1708
 FLAG_PAD = 64
-WORDMARK_W, WORDMARK_BASE = 490, 292
-DIVIDER_X = 612
-PITCH_X, PITCH_W = 656, 570
-FEATURES_Y = 512
+LEFT_W = 540                           # the left column; the wordmark is a little narrower
+WORDMARK_W, WORDMARK_BASE = 490, 262
+HEADLINE_PX = 4
+DIVIDER_X = 640
+STEP_X, STEP_TEXT_X, STEP_TEXT_W = 684, 756, 470
+STEP_PX = 3.5
+MODULE_PX = 3
 SCENE_X = 1000
 CARVIS_BLUE = "#3b7bff"
-MARKER = "#6b7a99"                     # neutral: these are design principles, not validated results
-STRIP_H = 84
-STRIP_PX = 4
+ICON_BLUE = "#5aa9ff"                  # the sign's neon, for the step and module icons
+STATUS = {"in development": GOLD, "future vision": CYAN}
+BUTTON_W, BUTTON_H = 840, 96           # a project card's width: two of them span the flagship
+BUTTON_TOP = 16                        # clear space above, between the card and the buttons
 # The car's roofline over the wordmark, in art pixels: body, then the side window.
 CAR_OUTLINE = [[(0, 10), (2, 8), (16, 6), (26, 5), (34, 0), (50, 0), (66, 3), (77, 6), (80, 9)],
                [(31, 6), (36, 2), (49, 2), (60, 5)]]
-LINK_ICON = ["#####.####", "#.......##", "#......#.#", "#.....#..#", "#....#....",
-             "#...#....#", "#........#", "#........#", "#........#", "##########"]
-DIAMOND = [".#.", "###", ".#."]
+
+
+def _wave(heights):
+    """A waveform as sprite rows: one centered bar per entry, 0 for a gap."""
+    tall = max(heights)
+    return ["".join("#" if abs(r - tall // 2) <= h // 2 and h else "." for h in heights) for r in range(tall)]
+
+
+# Icons for the steps, modules and buttons, 12 pixels wide.
+FLAG_ICONS = {
+    "bubble": [".##########.", "#..........#", "#..........#", "#.##.##.##.#", "#..........#",
+               "#..........#", ".###.######.", "...#.#......", "...##......."],
+    "database": ["..########..", "##........##", "#..........#", "##........##", "#.########.#",
+                 "#..........#", "##........##", "#.########.#", "#..........#", "##........##",
+                 "..########.."],
+    "shield": [".##########.", "#..........#", "#.......#..#", "#......#...#", "#.#...#....#",
+               "#..#.#.....#", ".#..#.....#.", ".#........#.", "..#......#..", "...##..##...",
+               ".....##....."],
+    "wave": _wave([3, 0, 7, 0, 11, 0, 5, 0, 9, 0, 5, 0]),
+    "brain": ["..###..###..", ".#...##...#.", "#..#.##.#..#", "#.#..##..#.#", "#....##....#",
+              "#.#..##..#.#", "#..#.##.#..#", ".#...##...#.", "..###..###.."],
+    "mic": ["....####....", "...#....#...", "...#....#...", "...#....#...", ".#.#....#.#.",
+            ".#..####..#.", "..#......#..", "...######...", ".....##.....", "...######..."],
+    "glasses": [".###....###.", "#...#..#...#", "#...####...#", "#...#..#...#", ".###....###."],
+    "grid": ["#####..#####", "#...#..#...#", "#...#..#...#", "#...#..#...#", "#####..#####",
+             "............", "............", "#####..#####", "#...#..#...#", "#...#..#...#",
+             "#...#..#...#", "#####..#####"],
+    "github": ["...######...", ".##########.", ".#.######.#.", "##........##", "#..........#",
+               "#..........#", "#..........#", "##........##", "#.##....####", "##.##...####",
+               ".##.....###.", "...##..##..."],
+    "globe": ["...######...", ".##..##..##.", ".#..#..#..#.", "#...#..#...#", "############",
+              "#...#..#...#", "#...#..#...#", "############", "#...#..#...#", ".#..#..#..#.",
+              ".##..##..##.", "...######..."],
+}
+
+
+def icon(x, cy, name, color, px=3.0):
+    """A FLAG_ICONS icon, left edge at x, centered on cy."""
+    rows = FLAG_ICONS[name]
+    return sprite(x, round(cy - len(rows) * px / 2), rows, {"#": color}, px)
+
+
+def pill(x, mid, text, color):
+    """A status pill whose left edge is at x."""
+    w = badge_w(text)
+    return (f'<rect x="{x:.0f}" y="{mid - 20:.0f}" width="{w:.0f}" height="40" rx="20" fill="{color}" '
+            f'fill-opacity="0.1" stroke="{color}" stroke-opacity="0.6" stroke-width="{STROKE}"/>'
+            + label(x + w / 2, mid + 8, text, color, anchor="middle"))
+
 
 CSS = (
     "@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}"
@@ -162,30 +216,57 @@ def outline(x0, y0, strokes, color):
     return art.svg()
 
 
+def lines(text, width, px, most, what):
+    out = wrap(text, width, px)
+    if len(out) > most:
+        raise SystemExit(f"CARVIS {what} runs to {len(out)} lines; keep it to {most}: {text!r}")
+    return out
+
+
 def flagship(project):
     """
-    Full-width card laid out like a product banner: the wordmark under a car's silhouette and
-    the full name on the left, the pitch across a divider, the design principles in two columns,
-    a button, and the workshop scene filling the right side.
+    Full-width card laid out like a product banner: the wordmark under a car's silhouette, the
+    full name, a headline and the pitch on the left; the steps CARVIS takes with a question
+    across a divider; the workshop scene on the right; the product's modules along the bottom.
     """
     slug = project.get("slug", project["repo"].lower())
-    parts = window(FLAG_W, FLAG_H, "", scale=SCALE, css=CSS + GLOW_CSS, caption=project["window_title"])
     bar = TITLEBAR_H * SCALE
-    cols, rows = (FLAG_W - SCENE_X) // U, (FLAG_H - bar - 1) // U
-    parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, FLAG_H, RADIUS)}</g>')
 
-    parts.append(f'<g class="f" style="animation-delay:.2s">'
-                 + badge_pill(FLAG_W - 24, bar / 2, title_case(project["badge"]), GOLD) + "</g>")
-
-    # Wordmark, as large as the left column allows, under the car's roofline.
+    # Left column, top down: car outline, wordmark, full name, headline, pitch.
     name = project["name"]
     px = next(p for p in range(24, 4, -1) if pixel_width(name, p, bold=True) <= WORDMARK_W)
     name_w = pixel_width(name, px, bold=True)
     letter_top = WORDMARK_BASE - PIXEL_CAP * px
+    car_top = letter_top - 16 - 10 * U
+    acronym = wrap(project["subtitle"].upper(), LEFT_W)[:2]
+    acronym_y = [WORDMARK_BASE + 46 + i * 32 for i in range(len(acronym))]
+    head_y = [acronym_y[-1] + 76 + i * (PIXEL_CAP * HEADLINE_PX + 22) for i in range(len(project["headline"]))]
+    for line in project["headline"]:
+        if pixel_width(line, HEADLINE_PX, bold=True) > LEFT_W:
+            raise SystemExit(f"CARVIS headline line {line!r} is wider than the left column")
+    pitch = lines(project["description"], LEFT_W, BODY_PX, 4, "description")
+    pitch_y = [head_y[-1] + 58 + i * BODY_LINE for i in range(len(pitch))]
+    band_bottom = pitch_y[-1]
+
+    # The steps share that height: each a title and two lines, the last ending with the pitch.
+    steps = project["pipeline"]
+    step_lines = [lines(step["text"], STEP_TEXT_W, BODY_PX, 2, "step") for step in steps]
+    first = car_top + PIXEL_CAP * STEP_PX
+    pitch_step = (band_bottom - 2 * 40 - first) / (len(steps) - 1)
+
+    divider_y = band_bottom + 44
+    module_mid = divider_y + 70                      # the module titles' centerline
+    height = divider_y + 256
+    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS, caption=project["window_title"])
+    cols, rows = (FLAG_W - SCENE_X) // U, (divider_y - bar - 1) // U
+    parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, height, RADIUS, lot=12)}</g>')
+    parts.append(f'<g class="f" style="animation-delay:.2s">'
+                 + badge_pill(FLAG_W - 24, bar / 2, title_case(project["badge"]), GOLD) + "</g>")
+
     car_w = max(x for stroke in CAR_OUTLINE for x, _ in stroke)
     car_x = FLAG_PAD + round((name_w - car_w * U) / 2)
     parts.append(f'<g class="f" style="animation-delay:.1s">'
-                 + outline(car_x, letter_top - 16 - 10 * U, CAR_OUTLINE, CARVIS_BLUE) + "</g>")
+                 + outline(car_x, car_top, CAR_OUTLINE, CARVIS_BLUE) + "</g>")
     per_letter = TYPE_TIME / len(name)
     shadow = max(2, px // 3)
     for dx, color in [(shadow, "#34405c"), (0, INK)]:
@@ -193,74 +274,76 @@ def flagship(project):
                            letter=lambda i: f'class="l" style="animation-delay:{0.2 + i * per_letter:.2f}s"'))
 
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME:.2f}s">')
-    for i, line in enumerate(wrap(project["subtitle"].upper(), WORDMARK_W)[:2]):
-        parts.append(label(FLAG_PAD, WORDMARK_BASE + 46 + i * 32, line, SOFT_INK))
+    for y, line in zip(acronym_y, acronym):
+        parts.append(label(FLAG_PAD, y, line, MUTED))
+    for y, line in zip(head_y, project["headline"]):
+        parts.append(pixel(FLAG_PAD, y, line, HEADLINE_PX, INK, bold=True))
+    for y, line in zip(pitch_y, pitch):
+        parts.append(label(FLAG_PAD, y, line, SOFT_INK, px=BODY_PX))
     parts.append("</g>")
 
-    # The pitch, across a divider that runs the height of the taller side.
-    pitch = wrap(project["description"], PITCH_W, BODY_PX)
-    pitch_top = letter_top - 16 - 10 * U + 22
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.15:.2f}s">'
-                 f'<line x1="{DIVIDER_X}" y1="{pitch_top - 24}" x2="{DIVIDER_X}" '
-                 f'y2="{max(WORDMARK_BASE + 86, pitch_top + (len(pitch) - 1) * BODY_LINE + 14)}" '
+                 f'<line x1="{DIVIDER_X}" y1="{car_top}" x2="{DIVIDER_X}" y2="{band_bottom + 8}" '
                  f'stroke="{FRAME}" stroke-width="{STROKE}"/>')
-    for i, line in enumerate(pitch):
-        parts.append(label(PITCH_X, pitch_top + i * BODY_LINE, line, SOFT_INK, px=BODY_PX))
+    step_cap = PIXEL_CAP * STEP_PX
+    for i, (step, text) in enumerate(zip(steps, step_lines)):
+        y = round(first + i * pitch_step)
+        parts.append(icon(STEP_X, y + 30, step["icon"], ICON_BLUE, px=4)
+                     + pixel(STEP_TEXT_X, y, step["title"], STEP_PX, INK, bold=True))
+        for j, line in enumerate(text):
+            parts.append(label(STEP_TEXT_X, y + 40 * (j + 1), line, SOFT_INK, px=BODY_PX))
     parts.append("</g>")
-    if pitch_top + (len(pitch) - 1) * BODY_LINE > FEATURES_Y - 80:
-        raise SystemExit("CARVIS description runs into the design principles; shorten it")
+    if step_cap + 2 * 40 + 24 > pitch_step:
+        raise SystemExit("CARVIS steps are crowded; shorten the pitch or the steps")
 
-    # Design principles in two columns, the second lined up with the pitch. Neutral markers: the
-    # product is in development, so none of these is a validated result yet.
-    features = project["features"]
-    per_col = (len(features) + 1) // 2
+    # Modules along the bottom, each with its icon, a two-line note and its status.
+    modules = project["modules"]
+    col_w = (FLAG_W - 2 * FLAG_PAD) / len(modules)
+    text_w = col_w - 24 - 56 - 20                   # clear of the separators on both sides
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.3:.2f}s">'
-                 + label(FLAG_PAD, FEATURES_Y - 50, project["features_title"], MUTED))
-    for i, text in enumerate(features):
-        x = (FLAG_PAD, PITCH_X)[i // per_col]
-        y = FEATURES_Y + (i % per_col) * BODY_LINE
-        parts.append(sprite(x, y - 15, DIAMOND, {"#": MARKER}, 4) + label(x + 30, y, text, SOFT_INK, px=BODY_PX))
-    parts.append("</g>")
-
-    # The button. The whole card links to the repository, so this is what a click does.
-    text = f'{project["button"]} →'
-    icon = 10 * 2
-    btn_h = 58
-    btn_w = 28 + icon + 18 + label_width(text, BODY_PX) + 30
-    by = FLAG_H - 48 - btn_h
-    parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.45:.2f}s">'
-                 f'<rect x="{FLAG_PAD}" y="{by}" width="{btn_w}" height="{btn_h}" rx="12" fill="{CARVIS_BLUE}" '
-                 f'fill-opacity="0.12" stroke="{CARVIS_BLUE}" stroke-width="{STROKE}"/>'
-                 + sprite(FLAG_PAD + 28, by + (btn_h - icon) // 2, LINK_ICON, {"#": INK}, 2)
-                 + label(FLAG_PAD + 28 + icon + 18, by + btn_h / 2 + 10, text, INK, px=BODY_PX) + "</g></svg>")
+                 f'<line x1="{FLAG_PAD}" y1="{divider_y}" x2="{FLAG_W - FLAG_PAD}" y2="{divider_y}" '
+                 f'stroke="{FRAME}" stroke-width="{STROKE}"/>')
+    for i, module in enumerate(modules):
+        mx = round(FLAG_PAD + i * col_w) + (0 if i == 0 else 24)
+        if i:
+            parts.append(f'<line x1="{round(FLAG_PAD + i * col_w)}" y1="{divider_y + 36}" '
+                         f'x2="{round(FLAG_PAD + i * col_w)}" y2="{height - 52}" stroke="{FRAME}" '
+                         f'stroke-width="{STROKE}"/>')
+        title_y = module_mid + PIXEL_CAP * MODULE_PX / 2
+        parts.append(icon(mx, module_mid, module["icon"], ICON_BLUE, px=3.5)
+                     + pixel(mx + 56, title_y, module["name"], MODULE_PX, INK, bold=True))
+        for j, line in enumerate(lines(module["text"], text_w, TEXT_PX, 2, "module note")):
+            parts.append(label(mx + 56, title_y + 40 + j * 32, line, SOFT_INK))
+        status = module["status"].lower()
+        parts.append(pill(mx + 56, title_y + 108, title_case(status), STATUS[status]))
+    parts.append("</g></svg>")
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)
 
 
-def site_strip(project):
-    """A slim strip under the flagship card, typed as a command, that links to the project's site."""
-    slug = project.get("slug", project["repo"].lower())
-    host = project["site"].split("//", 1)[-1].rstrip("/")
-    cap = STRIP_PX * PIXEL_CAP
-    prompt = "~$ open"
-    prompt_w = label_width(prompt)
-    host_w = pixel_width(host, STRIP_PX, bold=True)
-    gap, arrow_gap, arrow_w = 22, 20, 13
-    x = round((FLAG_W - prompt_w - gap - host_w - arrow_gap - arrow_w) / 2)
-    bottom = (STRIP_H + cap) // 2
+def button(path, text, glyph, primary, delay):
+    """One of the two link buttons under the flagship: icon, label and arrow, centered."""
+    cap = 4 * PIXEL_CAP
+    text_w = pixel_width(text, 4, bold=True)
+    total = 36 + 20 + text_w + 18 + 13
+    x = round((BUTTON_W - total) / 2)
+    bottom = (BUTTON_H + cap) // 2
+    color = CARVIS_BLUE if primary else FRAME
+    fill = (f'fill="{CARVIS_BLUE}" fill-opacity="0.14"' if primary else 'fill="url(#bg)"')
     parts = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{FLAG_W}" height="{STRIP_H}" viewBox="0 0 {FLAG_W} {STRIP_H}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{BUTTON_W}" height="{BUTTON_TOP + BUTTON_H}" '
+        f'viewBox="0 {-BUTTON_TOP} {BUTTON_W} {BUTTON_TOP + BUTTON_H}">',
         "<style>@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}"
         f".f{{opacity:0;animation:rise .45s ease-out both}}{REDUCED_MOTION}</style>",
-        gradient(STRIP_H),
-        f'<g class="f" style="animation-delay:{TYPE_TIME + 0.6:.2f}s">',
-        f'<rect x="1" y="1" width="{FLAG_W - 2}" height="{STRIP_H - 2}" rx="{RADIUS - 1}" fill="url(#bg)" '
-        f'stroke="{FRAME}" stroke-width="{STROKE}"/>',
-        label(x, bottom, prompt, MUTED),
-        pixel(x + prompt_w + gap, bottom, host, STRIP_PX, INK, bold=True),
-        arrow(x + prompt_w + gap + host_w + arrow_gap, (STRIP_H - cap) / 2 + (cap - arrow_w) / 2),
+        gradient(BUTTON_H),
+        f'<g class="f" style="animation-delay:{delay:.2f}s">',
+        f'<rect x="1" y="1" width="{BUTTON_W - 2}" height="{BUTTON_H - 2}" rx="{RADIUS - 1}" {fill} '
+        f'stroke="{color}" stroke-width="{STROKE}"/>',
+        icon(x, BUTTON_H / 2, glyph, INK),
+        pixel(x + 56, bottom, text, 4, INK, bold=True),
+        arrow(x + 56 + text_w + 18, (BUTTON_H - 13) / 2, INK if primary else MUTED),
         "</g></svg>",
     ]
-    write(os.path.join(OUT_DIR, f"{slug}-site.svg"), parts)
+    write(os.path.join(OUT_DIR, path), parts)
 
 
 def main():
@@ -269,9 +352,10 @@ def main():
     name_px = title_px([p for p in projects if not p.get("flagship")])
     for project in projects:
         if project.get("flagship"):
+            slug = project.get("slug", project["repo"].lower())
             flagship(project)
-            if project.get("site"):
-                site_strip(project)
+            button(f"{slug}-repo.svg", project["buttons"]["repo"], "github", True, TYPE_TIME + 0.6)
+            button(f"{slug}-site.svg", project["buttons"]["site"], "globe", False, TYPE_TIME + 0.7)
         else:
             card(project, name_px)
 
