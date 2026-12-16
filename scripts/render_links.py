@@ -3,7 +3,8 @@
 Render one compact link chip per entry in data/links.json into
 assets/links/<id>.svg: a pixel-art version of the destination's own mark, its name in the
 pixel face, and a small arrow for links that leave GitHub. The README sets them in a single
-row at the bottom, each wrapped in its own link; they fade up one after another.
+row at the bottom, each wrapped in its own link; they fade up one after another, and now and
+then a glint crosses each mark in turn along the row.
 
 The marks are redrawn from each brand's own logo at 12 pixels: bondingAI's interlocking hooks
 (traced from its site icon), LinkedIn's "in" tile, Devpost's hexagon around a D, and a plain
@@ -17,6 +18,7 @@ import json
 import os
 
 from lettering import PIXEL_CAP, pixel, pixel_width
+from motion import MOTION_CSS, frames
 from theme import FRAME, INK, MUTED, RADIUS, REDUCED_MOTION, STROKE, gradient, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -66,7 +68,18 @@ def arrow(x, y, color=MUTED):
     return sprite(x, y, rows, {"#": color}, ARROW / len(rows))
 
 
-def chip(link, delay):
+def glint(icon_x, icon_y, rows, index):
+    """A diagonal glint across the mark's own pixels; each chip a beat after the one before."""
+    layers = []
+    for d in range(0, len(rows) + len(rows[0]), 3):
+        cells = [f"M{icon_x + c * ICON_PX} {icon_y + r * ICON_PX}h{ICON_PX}v{ICON_PX}h{-ICON_PX}z"
+                 for r, row in enumerate(rows) for c, key in enumerate(row) if key != "." and r + c in (d, d + 1)]
+        layers.append(f'<path fill="#ffffff" fill-opacity="0.55" d="{"".join(cells)}" shape-rendering="crispEdges"/>'
+                      if cells else "")
+    return frames(layers + [""] * (24 - len(layers)), 12.0, 3.0 + index * 0.45)
+
+
+def chip(link, delay, index=0):
     # Mark, label and arrow are centered together.
     cap = PX * PIXEL_CAP
     colors, rows = MARKS[link["id"]]
@@ -80,7 +93,7 @@ def chip(link, delay):
     name_x = x + ICON_BOX + ICON_GAP
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
-        f"<style>{CSS}{REDUCED_MOTION}</style>",
+        f"<style>{CSS}{MOTION_CSS}{REDUCED_MOTION}</style>",
         gradient(H),
         f'<g class="f" style="animation-delay:{delay:.2f}s">',
         f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="{RADIUS - 1}" fill="url(#bg)" stroke="{FRAME}" '
@@ -90,14 +103,14 @@ def chip(link, delay):
     ]
     if external:
         parts.append(arrow(name_x + name_w + ARROW_GAP, (H - cap) / 2 + (cap - ARROW) / 2))
-    parts.append("</g></svg>")
+    parts.append("</g>" + glint(icon_x, icon_y, rows, index) + "</svg>")
     write(os.path.join(OUT_DIR, f'{link["id"]}.svg'), parts)
 
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     for i, link in enumerate(json.load(open(SRC))):
-        chip(link, 0.2 + i * STAGGER)
+        chip(link, 0.2 + i * STAGGER, i)
 
 
 if __name__ == "__main__":

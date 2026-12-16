@@ -13,6 +13,7 @@ import json
 import os
 
 from lettering import label, label_width, pixel, pixel_width
+from motion import MOTION_CSS, sweep
 from theme import CYAN, FRAME, GOLD, GREEN, INK, MUTED, PANEL, SOFT_INK, STROKE, TITLEBAR_H, VIOLET, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -169,6 +170,19 @@ def main():
             parts.append(label(x + bar / 2, plot_bottom - h - 10, str(month["total"]),
                                INK if month["total"] == peak else SOFT_INK, anchor="middle",
                                attrs=f'class="t" style="animation-delay:{delay + 0.5:.2f}s"'))
+    # Ambient, once everything has landed: a light passes along the language bar now and then,
+    # and a glint climbs the busiest month.
+    clip = f'<clipPath id="lb"><rect x="{bar_x}" y="{bar_y}" width="{bar_w}" height="16"/></clipPath>'
+    css = (sweep("lg", bar_w + 40, 14.0, 0.16, axis="X", steps=28)
+           + sweep("pk", -(plot_bottom - plot_top) * 0.98, 11.0, 0.14, steps=18))
+    peak_i = max(range(len(monthly)), key=lambda i: monthly[i]["total"])
+    peak_x = plot_left + peak_i * slot + (slot - bar) / 2
+    parts.append(f'{clip}<g class="ov"><g clip-path="url(#lb)"><g class="lg" style="animation-delay:{chart_start + 4:.2f}s">'
+                 f'<rect x="{bar_x - 40}" y="{bar_y}" width="24" height="16" fill="#ffffff" fill-opacity="0.3"/></g></g>'
+                 f'<g class="pk" style="animation-delay:{chart_start + 6:.2f}s">'
+                 f'<rect x="{peak_x:.1f}" y="{plot_bottom - 6}" width="{bar:.1f}" height="4" fill="#ffffff" fill-opacity="0.45"/></g></g>')
+    style = next(i for i, p in enumerate(parts) if p.startswith("<style>"))
+    parts[style] = parts[style].replace("</style>", css + MOTION_CSS + "</style>")
     parts.append("</svg>")
     write(OUT, parts)
 

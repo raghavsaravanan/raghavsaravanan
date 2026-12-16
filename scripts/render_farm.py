@@ -20,6 +20,7 @@ import math
 import os
 
 from lettering import label
+from motion import MOTION_CSS, frames
 from theme import GOLD, INK, MUTED, STROKE, TITLEBAR_H, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -445,14 +446,41 @@ def footer(data):
     return out
 
 
+FIREFLIES = [(8, 41, 6.4, 0.0), (84, 43, 7.9, 2.2), (104, 40, 5.6, 4.1), (163, 42, 8.6, 1.3),
+             (199, 44, 6.9, 5.0), (239, 41, 7.4, 3.3), (262, 43, 9.1, 6.2)]   # col, row, period, phase
+
+
+def ambient():
+    """Dusk life over the still scene: fireflies, the loft lamp guttering, a rare shooting star."""
+    out = []
+    for x, y, period, phase in FIREFLIES:
+        dim, lit = Art(), Art()
+        dim.px[x, y] = "#9c8f3e"
+        lit.px[x, y] = "#f6e58d"
+        out.append(frames([dim.svg(), lit.svg(), lit.svg(), dim.svg()] + [""] * 8, period, phase))
+    lamp = Art()
+    lamp.rect(38, 34, 4, 3, "#b8913a")                             # the barn's loft window, dimmed
+    out.append(frames([""] * 20 + [lamp.svg(), "", lamp.svg(), ""], 13.0, 5.0))
+    streak = []
+    for k in range(4):
+        art = Art()
+        hx, hy = 190 - 3 * k, 3 + 2 * k
+        art.px[hx, hy] = INK
+        for t in range(1, 4):                                      # the tail, fading up and back
+            art.px[hx + t, hy - t] = "#9aa6c2" if t == 1 else "#5d6c8f"
+        streak.append(art.svg())
+    out.append(frames(streak + [""] * 20, 28.0, 9.0))
+    return "".join(out)
+
+
 def main():
     data = json.load(open(SRC))
     cloud_css, cloud_svg = clouds()
     tractor_css, tractor_svg = tractor()
-    parts = window(W, H, "~$ ./farm.sh", scale=SCALE, css=CSS + cloud_css + tractor_css)
+    parts = window(W, H, "~$ ./farm.sh", scale=SCALE, css=CSS + cloud_css + tractor_css + MOTION_CSS)
     parts.append(f'<clipPath id="scene"><rect x="{STROKE}" y="{TOP + 1}" width="{W - 2 * STROKE}" height="{ROWS * U}"/></clipPath>')
     parts.append('<g clip-path="url(#scene)" shape-rendering="crispEdges">')
-    parts += [sky(), stars(), cloud_svg, land(), wheel(248, STAND - 20), hens(), tractor_svg, "</g>"]
+    parts += [sky(), stars(), cloud_svg, land(), wheel(248, STAND - 20), ambient(), hens(), tractor_svg, "</g>"]
     parts.append(crop_defs())
     parts += field(data)
     parts += footer(data)

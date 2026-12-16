@@ -15,7 +15,8 @@ Cards are drawn at 2x and shown at half size in the README.
 import json
 import os
 
-from garage import FRAME_CSS, frames, scene
+from garage import GARAGE_CSS, scene
+from motion import MOTION_CSS, frames, sweep
 from lettering import BODY_LINE, BODY_PX, PIXEL_CAP, TEXT_PX, label, label_width, pixel, pixel_width, wrap
 from render_farm import U, Art
 from render_links import arrow, sprite
@@ -164,6 +165,89 @@ def tags(x, y, names):
     return "".join(out)
 
 
+# Each project's signature animation: its icon acts out what the project does, and one quiet
+# accent elsewhere on the card keeps time with it. All of it sits over the still card.
+SIG_START = 2.0                        # after the card's entrance
+SCAN = "#7ee0ff"
+WHITE = "#ffffff"
+
+
+def _swap(rows, cells, key):
+    """Rows with the given (row, col) cells set to `key`."""
+    out = [list(r) for r in rows]
+    for r, c in cells:
+        out[r][c] = key
+    return ["".join(r) for r in out]
+
+
+def _mirror(rows):
+    return [r[::-1] for r in rows]
+
+
+# Groovely's dancer: poses, and where pose tracking puts its keypoints (head, hands, feet).
+POSES = [
+    (ICONS["dancer"][1], [(0, 4), (0, 9), (4, 0), (9, 0), (9, 8)]),
+    ([".v..vv..v.", "..v.vv.v..", "...vvvv...", "...vvvv...", "...vvvv...", "...vvvv...", "...v..v...",
+      "...v..v...", "..v....v..", ".vv....vv."], [(0, 4), (0, 1), (0, 8), (9, 1), (9, 8)]),
+    (_mirror(ICONS["dancer"][1]), [(0, 5), (0, 0), (4, 9), (9, 9), (9, 1)]),
+    (["....vv....", "....vv....", "vvvvvvvvvv", "...vvvv...", "...vvvv...", "...vvvv...", "...v..v...",
+      "..v....vv.", ".v.......v", "vv........"], [(0, 4), (2, 0), (2, 9), (9, 0), (8, 9)]),
+]
+
+
+def signature(project, icon_x, icon_y, name_y, badge, desc_top):
+    """(css, svg) for a project's signature animation; badge is the pill's (x, y, w)."""
+    kind = project["icon"]
+    colors, rows = ICONS[kind]
+
+    def art(r, c=None):
+        return sprite(icon_x, icon_y, r, c or colors, ICON_PX)
+
+    if kind == "star":
+        # Lumi reads the scene: a scan line passes over the star, then it lights up to confirm;
+        # the same line sweeps down the card, the way the camera checks each step.
+        scans = [art(["#" * 10 if r == row else "." * 10 for r in range(10)], {"#": SCAN}) for row in range(10)]
+        confirm = art(rows, {"g": "#fff3c4", "w": WHITE})
+        period, scan_s = 8.0, 10 * 8.0 / 24
+        top, bottom = desc_top - 34, H - PAD + 6
+        css = sweep("ls", bottom - top, period, scan_s / period, steps=20)
+        line = (f'<g class="ov"><g class="ls" style="animation-delay:{SIG_START:.2f}s">'
+                f'<rect x="{PAD - 12}" y="{top - 14}" width="{W - 2 * PAD + 24}" height="14" fill="{SCAN}" fill-opacity="0.05"/>'
+                f'<rect x="{PAD - 12}" y="{top}" width="{W - 2 * PAD + 24}" height="2" fill="{SCAN}" fill-opacity="0.35"/></g></g>')
+        return css, frames(scans + [confirm, confirm] + [""] * 12, period, SIG_START) + line
+    if kind == "sword":
+        # GitVenture levels up: XP fills the bar under the title, then the sword flashes.
+        bar_y = TITLEBAR_H * SCALE - 2
+        fills = [f'<rect x="2" y="{bar_y}" width="{(W - 4) * k / 10:.0f}" height="4" fill="{GOLD}" fill-opacity="0.75"/>'
+                 for k in range(1, 11)]
+        level = f'<rect x="2" y="{bar_y}" width="{W - 4}" height="4" fill="#fff3c4"/>'
+        blade = [(4, 5), (3, 6), (2, 7), (1, 8), (0, 8)]
+        glints = [art(_swap(rows, [cell], "x"), {**colors, "x": WHITE}) for cell in blade]
+        return "", frames(fills + [level, level] + glints + [""] * 7, 10.0, SIG_START)
+    if kind == "branch":
+        # Issue-to-PR: a commit leaves the base, runs up its branch, and merges back into main;
+        # on the merge, the line under the title flashes green.
+        hot = {"g": GREEN, "x": WHITE}
+        path = [[(8, 1), (8, 2)], [(6, 5)], [(5, 6)], [(4, 7)], [(2, 7), (2, 8)], [(5, 2)], [(4, 2)], [(3, 2)],
+                [(1, 1), (1, 2)]]
+        steps = [art(_swap(rows, cells, "x"), hot) for cells in path]
+        merged = art(rows, {"g": "#7ee787"})
+        flash = (f'<rect x="2" y="{TITLEBAR_H * SCALE - 1}" width="{W - 4}" height="2" fill="{GREEN}"/>' + merged)
+        return "", frames(steps + [flash, merged] + [""] * 9, 9.0, SIG_START)
+    if kind == "dancer":
+        # Groovely tracks a dancer: the pose changes on the beat, keypoints marked in cyan,
+        # and the badge pulses with it.
+        cover = (f'<rect x="{icon_x - 2}" y="{icon_y - 2}" width="{ICON_PX * 10 + 4}" height="{ICON_PX * 10 + 4}" '
+                 f'fill="url(#bg)"/>')
+        poses = [cover + art(pose) + art(_swap(["." * 10] * 10, points, "k"), {"k": CYAN}) for pose, points in POSES]
+        bx, by, bw = badge
+        beat = (f'<rect x="{bx:.0f}" y="{by:.0f}" width="{bw:.0f}" height="40" rx="20" fill="none" '
+                f'stroke="{CYAN}" stroke-width="{STROKE}"/>')
+        dance = [poses[0] + beat, poses[1], poses[2] + beat, poses[3], poses[0] + beat, poses[1], poses[2] + beat, poses[3]]
+        return "", frames(dance + [""] * 8, 8.0, SIG_START)
+    return "", ""
+
+
 def title_px(projects):
     """One name size for every card: the largest at which each name clears its icon and badge."""
     def fits(project, px):
@@ -180,8 +264,9 @@ def card(project, name_px):
     name_y = TITLEBAR_H * SCALE + 72
     cap = name_px * PIXEL_CAP
     colors, rows = ICONS[project["icon"]]
-    parts.append(f'<g class="f" style="animation-delay:.1s">'
-                 + sprite(PAD, name_y - cap + (cap - ICON_PX * 10) // 2, rows, colors, ICON_PX) + "</g>")
+    icon_y = name_y - cap + (cap - ICON_PX * 10) // 2
+    parts.append(f'<g class="f" style="animation-delay:.1s">' + sprite(PAD, icon_y, rows, colors, ICON_PX) + "</g>")
+    style = next(p for p in parts if p.startswith("<style>"))
     name_x = PAD + ICON_PX * 10 + ICON_GAP
     per_letter = TYPE_TIME / len(project["name"])
     parts.append(pixel(name_x, name_y, project["name"], name_px, INK, bold=True,
@@ -201,7 +286,12 @@ def card(project, name_px):
     parts.append("</g>")
 
     parts.append(f'<g class="f" style="animation-delay:{TYPE_TIME + 0.35:.2f}s">'
-                 + tags(PAD, H - PAD - TAG_H, project["tags"]) + "</g></svg>")
+                 + tags(PAD, H - PAD - TAG_H, project["tags"]) + "</g>")
+
+    bw = badge_w(title_case(project["badge"]))
+    css, motion = signature(project, PAD, icon_y, name_y, (W - PAD - bw, name_y - cap / 2 - 20, bw), desc_y)
+    parts[parts.index(style)] = style.replace("</style>", css + MOTION_CSS + "</style>")
+    parts.append(motion + "</svg>")
     write(os.path.join(OUT_DIR, f"{slug}.svg"), parts)
 
 
@@ -331,7 +421,7 @@ def flagship(project):
     notes = [lines(m["text"], text_w, TEXT_PX, 3, "module note") for m in modules]
     note_rows = max(len(n) for n in notes)
     height = divider_y + 192 + 32 * note_rows
-    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS + FRAME_CSS + LIT_CSS, caption=project["window_title"])
+    parts = window(FLAG_W, height, "", scale=SCALE, css=CSS + GLOW_CSS + MOTION_CSS + GARAGE_CSS + LIT_CSS, caption=project["window_title"])
     cols, rows = (FLAG_W - SCENE_X) // U, (divider_y - bar - 1) // U
     parts.append(f'<g class="f">{scene(SCENE_X, bar + 1, cols, rows, FLAG_W, height, RADIUS, lot=12)}</g>')
     parts.append(f'<g class="f" style="animation-delay:.2s">'

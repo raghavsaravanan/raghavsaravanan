@@ -16,7 +16,8 @@ import os
 import cv2
 import numpy as np
 
-from lettering import BODY_PX, label, pixel
+from lettering import BODY_PX, label, label_width, pixel
+from motion import MOTION_CSS, frames, sweep
 from theme import CYAN, FRAME, INK, MUTED, SOFT_INK, STROKE, TITLEBAR_H, esc, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -90,7 +91,8 @@ def main():
            ".r{opacity:0;animation:print .25s ease-out both}"
            "@keyframes scan{0%{opacity:.9;transform:translateY(0)}95%{opacity:.9}"
            f"100%{{opacity:0;transform:translateY({ART_H}px)}}}}"
-           f".s{{opacity:0;animation:scan {SWEEP}s linear both}}")
+           f".s{{opacity:0;animation:scan {SWEEP}s linear both}}"
+           + sweep("rs", ART_H, 16.0, 0.22, steps=48) + MOTION_CSS)
     parts = window(W, H, "~$ neofetch", scale=SCALE, css=css)
 
     font = CELL_H * 0.9
@@ -112,6 +114,11 @@ def main():
     left = PAD + 10
     parts.append(pixel(left, bar_y + 52, NAME, NAME_PX, INK, bold=True))
     parts.append(label(left, bar_y + 94, ROLE, MUTED, px=BODY_PX))
+    # Ambient: a terminal cursor after the role, and a faint rescan of the portrait every 16s.
+    cursor = f'<rect x="{left + label_width(ROLE, BODY_PX) + 12:.0f}" y="{bar_y + 94 - 18}" width="12" height="20" fill="{CYAN}" fill-opacity="0.8"/>'
+    parts.append(frames([cursor, ""], 1.6, SWEEP)
+                 + f'<g class="ov"><g class="rs" style="animation-delay:{SWEEP + 8:.1f}s">'
+                 f'<rect x="0" y="{ART_TOP}" width="{W}" height="2" fill="{CYAN}" fill-opacity="0.22"/></g></g>')
     parts.append("</svg>")
     write(OUT, parts)
 

@@ -15,6 +15,7 @@ fades into the card from the left, so the text beside it stays clear.
 import math
 
 from lettering import pixel, pixel_width
+from motion import frames
 from render_farm import U, Art, blend, pine, ridge
 
 SKY = [(0, "#10162a"), (36, "#121c36"), (66, "#18284a"), (86, "#22375f"), (100, "#2d4470")]
@@ -51,29 +52,9 @@ CAR_COLORS = {"R": "#b83a35", "h": "#d9544a", "d": "#7e2421", "w": "#3b5f86", "g
 STARS = [(52, 4), (66, 13), (79, 3), (88, 17), (97, 6), (108, 11), (116, 3), (72, 24), (101, 26), (58, 20)]
 
 
-def frames(layers, period, phase=0.0):
-    """
-    Flip-book animation: each layer is an SVG string (or "" for a pause) shown for an equal
-    slice of `period` seconds, one at a time, looping. Hard cuts, no tweening, like sprite frames.
-    Wrapped in .ov so reduced motion hides it and only the still art beneath remains.
-    """
-    n = len(layers)
-    out = []
-    for k, layer in enumerate(layers):
-        if layer:
-            delay = (phase + k * period / n) % period - period          # negative: already running
-            out.append(f'<g class="fx" style="animation:f{n} {period}s steps(1,end) {delay:.2f}s infinite">'
-                       f"{layer}</g>")
-    return f'<g class="ov">{"".join(out)}</g>'
-
-
-# Keyframes for frames(): fN shows its layer for the first Nth of the period.
-FRAME_CSS = (".fx{opacity:0}"
-             + "".join(f"@keyframes f{n}{{0%{{opacity:1}}{100 / n:.3f}%{{opacity:0}}100%{{opacity:0}}}}"
-                       for n in range(2, 17))
-             + "@keyframes flick{0%,88%{opacity:0}88.5%{opacity:1}89.5%{opacity:0}91%{opacity:1}92%,100%{opacity:0}}"
-             + ".fk{opacity:0;animation:flick 11s steps(1,end) 3s infinite}"
-             + "@media (prefers-reduced-motion: reduce){.ov{display:none!important}}")
+# The strip light's stutter: off for a blink, on, off again, then steady for the rest of 11s.
+GARAGE_CSS = ("@keyframes flick{0%,88%{opacity:0}88.5%{opacity:1}89.5%{opacity:0}91%{opacity:1}92%,100%{opacity:0}}"
+              ".fk{opacity:0;animation:flick 11s steps(1,end) 3s infinite}")
 TWINKLE = [(66, 13, 5.2, 0.4), (88, 17, 7.4, 2.9), (116, 3, 6.1, 4.6), (52, 4, 8.3, 1.7)]   # x, y, period, phase
 
 
