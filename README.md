@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-<img src="./assets/portrait.svg" width="413" alt="ASCII portrait of Raghav Saravanan, AI Engineer Intern at bondingAI. Curious about systems. Obsessed with making them useful." />&nbsp;&nbsp;
+<img src="./assets/portrait.svg" width="413" alt="ASCII portrait of Raghav Saravanan, AI Engineer Intern at bondingAI." />&nbsp;&nbsp;
 <img src="./assets/stats.svg" width="413" alt="Raghav's GitHub stats: this month, streaks, active days, repos, languages, and monthly activity, refreshed daily" />
 </p>
 

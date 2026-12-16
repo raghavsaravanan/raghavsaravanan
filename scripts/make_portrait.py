@@ -16,7 +16,7 @@ import os
 import cv2
 import numpy as np
 
-from lettering import BODY_LINE, BODY_PX, label, label_width, pixel
+from lettering import BODY_PX, label, pixel
 from theme import CYAN, FRAME, INK, MUTED, SOFT_INK, STROKE, TITLEBAR_H, esc, window, write
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -27,7 +27,7 @@ OUT = os.path.join(ROOT, "assets", "portrait.svg")
 W, H = 840, 880  # matches assets/stats.svg
 SCALE = 2
 PAD = 20
-STATUS_H = 212                         # name, role, then the statement on two lines
+STATUS_H = 124                         # name, then role
 ART_TOP = TITLEBAR_H * SCALE + 8
 ART_W = W - PAD * 2
 ART_H = H - ART_TOP - STATUS_H - 8
@@ -47,8 +47,6 @@ SWEEP = 4.5              # seconds for the scanline to cover the portrait
 NAME = "Raghav Saravanan"
 ROLE = "AI Engineer Intern @ bondingAI"
 NAME_PX = 4
-# One line per sentence.
-STATEMENT = ["Curious about systems.", "Obsessed with making them useful."]
 
 
 def prepared_image():
@@ -110,16 +108,10 @@ def main():
 
     bar_y = H - STATUS_H
     parts.append(f'<line x1="0" y1="{bar_y}" x2="{W}" y2="{bar_y}" stroke="{FRAME}" stroke-width="{STROKE}"/>')
-    # Name first and largest, the role beneath it, then the statement typed at a prompt.
+    # Name first and largest, the role beneath it, centered in the bar between them.
     left = PAD + 10
-    parts.append(pixel(left, bar_y + 54, NAME, NAME_PX, INK, bold=True))
-    parts.append(label(left, bar_y + 96, ROLE, MUTED, px=BODY_PX))
-    prompt_w = label_width("> x", BODY_PX) - label_width("x", BODY_PX)
-    for i, line in enumerate(STATEMENT):
-        y = bar_y + 148 + i * BODY_LINE
-        if i == 0:
-            parts.append(label(left, y, ">", CYAN, px=BODY_PX))
-        parts.append(label(left + prompt_w, y, line, INK, px=BODY_PX))
+    parts.append(pixel(left, bar_y + 52, NAME, NAME_PX, INK, bold=True))
+    parts.append(label(left, bar_y + 94, ROLE, MUTED, px=BODY_PX))
     parts.append("</svg>")
     write(OUT, parts)
 
